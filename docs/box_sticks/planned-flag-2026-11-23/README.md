@@ -1,0 +1,55 @@
+# Planned-survey flag on producing New Mexico wells: review cards
+
+Written 2026-11-23 from read-only queries. Nothing in the warehouse was changed. Builder:
+`python -m scripts.box_sticks_planned_flag_cards --out docs/box_sticks/planned-flag-2026-11-23/cards`.
+
+## Why
+
+Shadow night 2 (2026-11-22) failed bar S4 after Novi re-issued New Mexico directional surveys. 59 Delaware sticks are now
+`producing` on a well that carries the planned-survey flag (58 wells: Lea 36, Eddy 22). Every one of those wells has a first
+production date. The question was whether the flag is wrong on them.
+
+## What the data shows
+
+Two copies of Novi v4 exist in the warehouse: `raw_novi` (live, re-issued rows loaded 2026-11-22) and `raw_novi_v4` (the
+side-by-side copy: well headers loaded 2026-11-20 13:09 UTC, surveys 2026-11-19 20:32 UTC, before the re-issue).
+
+| Measure (grain) | Reading |
+|---|---|
+| Flag, 11-20 copy to today (the 58 wells) | 54 went from not planned to planned; 4 were planned in both |
+| Survey served today (the 58 wells) | 55 have more than 80 % of lateral steps on even 100 ft measured depth; the other 3 have 69 to 80 % |
+| Survey in the 11-19 copy (8 of the 58 wells are held) | the 4 flagged not planned have 0 to 1 % of steps on even 100 ft and 70 to 107 distinct inclinations; the 4 flagged planned have 95 to 97 % |
+| Survey median today against Enverus TVD (58 wells) | 25 within 50 ft; 14 more than 200 ft apart |
+| Flag flip across New Mexico (wells in both copies) | 2,614 wells went from not planned to planned, 896 of them producing horizontals (Lea 515, Eddy 379); 86 went the other way; Texas 0 |
+
+Reading: on the four wells where the earlier survey can still be seen, the survey Novi serves today is a different survey,
+written like a pre-drill plan, in place of one that reads as drilled. The flag describes today's survey correctly. What
+changed is the survey, not only the flag.
+
+Not shown here: whether the same replacement happened on the other 50 wells (their earlier surveys are not held), and whether
+the cause is in Novi's share or in how the v4 loader reads it (`etl/novi_v4/queries.py` takes the flag from
+`PLANNED_AS_DRILLED_SURVEY` and the stations from `DIRECTIONAL_SURVEY_STATION`, with no choice between surveys).
+
+## Cards
+
+`cards/index.html`. Ten wells: the eight held in the 11-19 copy (before and after), then the two whose survey today is
+furthest from the Enverus TVD. This is not a random sample of the 58. All 58 wells are in `cards/wells_all.csv`.
+
+On each card: black = the survey served today; blue = the survey in the 11-19 copy; green = Enverus TVD; yellow = the stick
+the well takes out, with 150 ft either side.
+
+Verdict words: **REAL** = the black survey is as-drilled (the flag is wrong). **PLAN** = the black survey is a plan (the flag
+is right). **?** = cannot tell.
+
+| Card | Well | Flag 11-20 copy -> today | Survey median, 11-19 copy -> today (ft) | Enverus TVD (ft) | Stick | Verdict |
+|---|---|---|---|---|---|---|
+| 01 | 3001545589 | not planned -> planned | 10,346 -> 10,416 | 10,374 | WCB_1 at 10,544 | |
+| 02 | 3001546832 | planned -> planned | 9,492 -> 9,492 | 9,550 | BS2_S at 9,581 | |
+| 03 | 3001548567 | planned -> planned | 8,984 -> 8,984 | 8,994 | AVA_2 at 8,994 | |
+| 04 | 3001555099 | not planned -> planned | 10,355 -> 10,933 | 10,941 | BS3_C at 10,875 | |
+| 05 | 3001555200 | planned -> planned | 7,826 -> 7,826 | 7,850 | BS2_S at 7,930 | |
+| 06 | 3001555311 | not planned -> planned | 8,668 -> 8,671 | 8,691 | BS3_C at 8,746 | |
+| 07 | 3002549572 | not planned -> planned | 10,957 -> 12,021 | 10,934 | BS3_C at 12,028 | |
+| 08 | 3002549870 | planned -> planned | 10,739 -> 11,620 | 11,620 | BS3_C at 11,743 | |
+| 09 | 3002549313 | not planned -> planned | not held -> 10,072 | 4,993 | AVA_2 at 10,044 | |
+| 10 | 3002549844 | not planned -> planned | not held -> 13,084 | 10,460 | BS2_C at 10,478 | |
