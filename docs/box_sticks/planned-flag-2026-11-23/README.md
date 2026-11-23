@@ -18,7 +18,7 @@ side-by-side copy: well headers loaded 2026-11-20 13:09 UTC, surveys 2026-11-19 
 |---|---|
 | Flag, 11-20 copy to today (the 58 wells) | 54 went from not planned to planned; 4 were planned in both |
 | Survey served today (the 58 wells) | 55 have more than 80 % of lateral steps on even 100 ft measured depth; the other 3 have 69 to 80 % |
-| Survey in the 11-19 copy (8 of the 58 wells are held) | the 4 flagged not planned have 0 to 1 % of steps on even 100 ft and 70 to 107 distinct inclinations; the 4 flagged planned have 95 to 97 % |
+| Survey in the 11-19 copy (8 of the 58 wells are held) | the 4 flagged not planned have 0 to 1 % of steps on even 100 ft; the 4 flagged planned have 95 to 97 % |
 | Survey median today against Enverus TVD (58 wells) | 25 within 50 ft; 14 more than 200 ft apart |
 | Flag flip across New Mexico (wells in both copies) | 2,614 wells went from not planned to planned, 896 of them producing horizontals (Lea 515, Eddy 379); 86 went the other way; Texas 0 |
 
