@@ -53,3 +53,33 @@ is right). **?** = cannot tell.
 | 08 | 3002549870 | planned -> planned | 10,739 -> 11,620 | 11,620 | BS3_C at 11,743 | |
 | 09 | 3002549313 | not planned -> planned | not held -> 10,072 | 4,993 | AVA_2 at 10,044 | |
 | 10 | 3002549844 | not planned -> planned | not held -> 13,084 | 10,460 | BS2_C at 10,478 | |
+
+## Trace: Novi's share, not the loader (2026-11-23, read-only)
+
+Queried `NOVI_DATA_ACCESS.NOVI_WELLS` directly for four card wells (3002549572, 3001555099, 3002549844, 3001545589).
+
+| Check | Reading |
+|---|---|
+| Wellbores per well in the share | one each (`US:API10:<api>:0`, source file `US_Horizontals`): no second wellbore to choose from |
+| Surveys per wellbore | one: station sequences run 1..n with no repeats |
+| Station rows in the share against `raw_novi` | same count, same deepest TVD and MD on all four (for example 3002549572: 257 stations, 12,021 ft) |
+| Flag and total depth in the share's `WELLBORE` view | `PLANNED` on all four, TVD at total depth equal to the plan-like survey |
+| Stamps | every station row, the trajectory and the wellbore row carry `UPDATED_AT` 2026-11-20 (Novi's build); station `CREATED_AT` is older, so the rows were rewritten in place |
+| Size of that build (New Mexico) | 1,504,957 station rows on 7,171 wellbores updated 2026-11-20 |
+| Other survey source in the share | none: `WELLBORE_TRAJECTORY` is the same line as a geometry, same stamp |
+
+The loader copies what the share serves. The share itself now serves a plan-like survey and the `PLANNED` flag for these wells.
+In Lea and Eddy the share flags 13,890 of 26,283 surveyed horizontals as planned (53 %).
+
+## Ripple into bench tags (2026-11-23, read-only)
+
+The nightly tag rule gives a planned-survey well no depth evidence. anduin's well headers were last synced 2026-11-21 05:00
+UTC, before the re-issue was loaded, so anduin against the warehouse today measures what moved since:
+
+| Measure (anduin wells, 70,567) | Reading |
+|---|---|
+| Bench tag differs from the warehouse | 234 wells (New Mexico 204, Texas 30); 140 have first production |
+| Of those, planned-survey today | 179; 170 of them were not planned in the 11-20 copy |
+| Human tag calls (844 override wells) | 844 of 844 already match: the 19 calls of 2026-11-20 are in anduin |
+
+The anduin header sync was NOT run on 2026-11-23: it would have copied these 234 moves into anduin.
