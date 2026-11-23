@@ -43,16 +43,34 @@ is right). **?** = cannot tell.
 
 | Card | Well | Flag 11-20 copy -> today | Survey median, 11-19 copy -> today (ft) | Enverus TVD (ft) | Stick | Verdict |
 |---|---|---|---|---|---|---|
-| 01 | 3001545589 | not planned -> planned | 10,346 -> 10,416 | 10,374 | WCB_1 at 10,544 | |
-| 02 | 3001546832 | planned -> planned | 9,492 -> 9,492 | 9,550 | BS2_S at 9,581 | |
-| 03 | 3001548567 | planned -> planned | 8,984 -> 8,984 | 8,994 | AVA_2 at 8,994 | |
-| 04 | 3001555099 | not planned -> planned | 10,355 -> 10,933 | 10,941 | BS3_C at 10,875 | |
-| 05 | 3001555200 | planned -> planned | 7,826 -> 7,826 | 7,850 | BS2_S at 7,930 | |
-| 06 | 3001555311 | not planned -> planned | 8,668 -> 8,671 | 8,691 | BS3_C at 8,746 | |
-| 07 | 3002549572 | not planned -> planned | 10,957 -> 12,021 | 10,934 | BS3_C at 12,028 | |
-| 08 | 3002549870 | planned -> planned | 10,739 -> 11,620 | 11,620 | BS3_C at 11,743 | |
-| 09 | 3002549313 | not planned -> planned | not held -> 10,072 | 4,993 | AVA_2 at 10,044 | |
-| 10 | 3002549844 | not planned -> planned | not held -> 13,084 | 10,460 | BS2_C at 10,478 | |
+| 01 | 3001545589 | not planned -> planned | 10,346 -> 10,416 | 10,374 | WCB_1 at 10,544 | PLAN; blue is the well |
+| 02 | 3001546832 | planned -> planned | 9,492 -> 9,492 | 9,550 | BS2_S at 9,581 | PLAN |
+| 03 | 3001548567 | planned -> planned | 8,984 -> 8,984 | 8,994 | AVA_2 at 8,994 | PLAN |
+| 04 | 3001555099 | not planned -> planned | 10,355 -> 10,933 | 10,941 | BS3_C at 10,875 | PLAN; blue is the well (NMOCD) |
+| 05 | 3001555200 | planned -> planned | 7,826 -> 7,826 | 7,850 | BS2_S at 7,930 | PLAN |
+| 06 | 3001555311 | not planned -> planned | 8,668 -> 8,671 | 8,691 | BS3_C at 8,746 | PLAN; blue is real but is the sibling's survey |
+| 07 | 3002549572 | not planned -> planned | 10,957 -> 12,021 | 10,934 | BS3_C at 12,028 | PLAN; blue is the well |
+| 08 | 3002549870 | planned -> planned | 10,739 -> 11,620 | 11,620 | BS3_C at 11,743 | PLAN |
+| 09 | 3002549313 | not planned -> planned | not held -> 10,072 | 4,993 | AVA_2 at 10,044 | PLAN |
+| 10 | 3002549844 | not planned -> planned | not held -> 13,084 | 10,460 | BS2_C at 10,478 | PLAN |
+
+## Verdicts (Michael, 2026-11-23): the black survey is a plan on all ten
+
+The flag is right on every card. The ten wells fall into five cases:
+
+| Case | Cards | What the 11-20 build did | Notes |
+|---|---|---|---|
+| As-drilled survey replaced by a plan | 01, 04, 07 | regression | 04: Michael found the completion packet on the NMOCD site (filed 2025-11-18) with a directional survey landing near 10,300 ft, which is the blue line. 07: the bench tag moved BS2_C -> BS3_C with the swap (anduin, synced before the re-issue, still has BS2_C); the real well sits on the DSU's BS2_C landing, about 1,070 ft above the BS3_C stick it takes out |
+| Wrong-well survey removed, back to the plan | 06 | correction | the 11-19 survey of 3001555311 (558H) is the survey of its pad sibling 3001555310 (556H) station for station, attached 2026-09-20; today's plan puts 558H in its own slot about 1,345 ft east, along the stick |
+| Plan replaced by a different plan | 08 | unknown | 881 ft deeper; the bench tag moved BS2_S -> BS3_C |
+| No survey before, plan added | 09, 10 | new data | "not planned" in the 11-20 copy meant no survey (the loader writes FALSE when a well has none). 09: tag moved BS1_S -> AVA_2. 10: the plan lands at 13,084 ft on a well tagged BS2_C with an Enverus TVD of 10,460 ft |
+| Same plan before and after | 02, 03, 05 | none | the long-standing planned-survey gap; 05's tag still moved BS3_S -> BS2_S |
+
+Enverus TVD is not an independent witness: on cards 03, 04, 05 and 08 it equals the plan depth.
+
+The 896 producing New Mexico horizontals whose flag went from not planned to planned split by what the 11-19/20 copy held:
+a survey flagged not planned 113; a header TVD but no survey in the copy 223; neither 560. So the first case is at most 113
+producing wells, and card 06 shows some of those are corrections.
 
 ## Trace: Novi's share, not the loader (2026-11-23, read-only)
 
