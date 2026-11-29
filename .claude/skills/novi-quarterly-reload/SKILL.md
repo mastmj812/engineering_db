@@ -186,10 +186,11 @@ forecast + the anchored Arps tail (levels right, shape approximate past 2 yr).
 > sticks; the Novi sticks are in `curated.novi_stick_locations`. A new Novi vintage therefore no longer changes the BOX location
 > universe or its ids: it changes only the DSU polygons (if Novi ships new ones) and the Novi comparison data. The builds default
 > to `--source box_sticks`, and `python -m scripts.box_refresh plan` prints the chain that was run at the cutover (base store,
-> water, `box_record23 measure / store / flip`), Delaware only; the Midland commands are in
-> `docs/box_sticks/phase6-2026-11-23/STEP3.md` and `STEP4A.md`. Still to settle (docs/box_sticks_plan.md phase 7): what makes a
-> BOX refresh due now (`box_refresh check` still keys on the Novi vintage), and the Midland in the printed chain. The text below
-> describes the Novi-stick refresh as it was and is kept until that is settled.
+> water, `box_record23 measure / store / flip`) for either basin: `--basin delaware` (the default, needs `--pool`) or
+> `--basin midland` (no `--pool`: the build is `box_record23_midland build` on the frozen pool
+> `docs/box/pool-midland-2026-10-31`, and the water build names the nine `MID_` groups). `box_refresh check --basin <basin>`
+> reads each record's production lag (step 0 below) and the extent trigger of its own groups. The numbered text below
+> describes the Novi-stick Delaware refresh as it was; where it differs from what `plan` prints, `plan` is right.
 
 BOX (schemas `box` / `box_econ`, app-owned; the ETL never touches them) forecasts every in-extent Delaware PUD of the 13
 record groups (WCA, BS2_S, WCXY_WCA1, WCB_1, WCC, AVA_0/1/2, BS1_S, BS2_C, BS3_C, BS3_S, WCB_2) with the r2 analog workup
@@ -197,9 +198,9 @@ record groups (WCA, BS2_S, WCXY_WCA1, WCB_1, WCC, AVA_0/1/2, BS1_S, BS2_C, BS3_C
 so BOX produces ONE new record run on top of the reloaded `intel_locations` / `reconciled_inventory`. The refresh contract is
 D126 (`docs/box/step13a-2026-10-26/CONTRACT.md`). **Every write below needs its own explicit go, separate from the reload's.**
 One record run PER BASIN (D130, sql/70): the chain below refreshes the Delaware record (`--basin delaware`, the default); it never
-reads or touches another basin's record. The Midland record joins this chain at BOX step 23.
+reads or touches another basin's record. The Midland record (nine `MID_` groups) has its own chain: `--basin midland`.
 
-0. **Is it due? (read-only)** `python -m scripts.box_refresh check`: the record's production-through lags the
+0. **Is it due? (read-only)** `python -m scripts.box_refresh check` (and `--basin midland`): the record's production-through lags the
    warehouse by more than 4 months (D126, unchanged; about a quarter of new production). **A Novi Intelligence vintage is NOT a trigger any more** (BOX sticks
    phase 8, 2026-11-25: locations are BOX sticks, Novi is comparison only), so a reload alone never calls for a BOX
    refresh. Plus the extent re-review trigger per group (>= 10 producers first

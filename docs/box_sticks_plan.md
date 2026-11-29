@@ -789,6 +789,17 @@ Steps, each its own gate:
 on. Open, outside the phase: the six crosswalk rows; `box_refresh` knows the Delaware groups only; narvi's 660 ft standoff
 flag covers generated wells only; `--rebuild-reference` never run; Midland pricing (Steven).
 
+**2026-11-29, `box_refresh` knows both basins.** `box/refresh13.GROUPS_BY_BASIN` holds the nine Midland groups of the record
+(the groups `scripts.box_record23_midland` builds, `box/step21.GROUPS`; one tag and one extent bench each, from
+`box/production.PRODUCTION_BENCHES`). `box_refresh check --basin midland` runs read-only on live (run 38: production through
+2026-09 against the warehouse's 2026-11, not due; extent trigger 0 on all nine groups, as on the thirteen Delaware ones), and
+`plan --basin midland` prints the Midland chain as it was run at the cutover: no pool refresh (the frozen
+`docs/box/pool-midland-2026-10-31`), `box_record23_midland build` / `store`, the water build with `--groups` (its default
+groups are the Delaware ones), then the same `box_record23 measure / store / flip` and prune with `--basin midland`. The
+trigger is unchanged (D126: more than 4 months of production lag). Not run: any Midland build through `box_refresh build`.
+The Midland extent trigger counts producers by warehouse tag, as the Delaware one does; the Midland pools themselves are on
+`box_bench`, so a count near 10 is a prompt to look, not a membership statement.
+
 The list as first written (2026-11-12), superseded by the table above where they differ:
 
 - **Retire** (exist only to make Novi sticks usable): sql/19 `intel_formation_blueox`, sql/25 `net_new_pdp`,

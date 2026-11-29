@@ -72,8 +72,9 @@ def test_refresh_is_one_basin():
     assert any("--basin delaware" in s["cmd"] and "prune" in s["cmd"] for s in c)
     assert "%(basin)s" in r13.STATE_SQL and "r.basin = %(basin)s" in r13.STATE_SQL
     assert r13.EXTENT_SQL.count("%(basin)s") == 2
-    with pytest.raises(ValueError, match="step 23"):
-        r13.groups_for("midland")
+    assert set(r13.groups_for("midland")) != set(r13.groups_for("delaware"))
+    with pytest.raises(ValueError, match="no record-run groups"):
+        r13.groups_for("central_basin_platform")
 
 
 def test_midland_bench_summary_skips_the_state_line():
