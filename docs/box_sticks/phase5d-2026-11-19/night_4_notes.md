@@ -52,3 +52,18 @@ surveyed wells was kept), so "they lost their surveys last night" is consistent 
    change); this one reached the Midland record too.
 3. Why the hook judged 4232941854 on `planned` basis when its planned flag is FALSE is a question about the rule's reading
    of a well with no survey rows, not answered here.
+
+## Added 2026-11-29: the S8 miss is the check's, not the hook's
+
+Looked into read-only. Well 4232941854 (COWDEN 32D P 1HL) has no survey rows, and its header TVD is 425 ft in Novi and in
+Enverus: a bad value, not a depth. The hook accepts a depth as evidence only from 4,000 ft, so it took the well at the DSU's
+landing of its tagged bench (WCB_1, 9,703.8 ft), 128 ft above the WCB_2 stick (9,831.9 ft): inside the 150 ft "whatever the
+tag" test, with a leg share of 0.505 against 0.5. `match_basis = planned` is the hook's label for "no depth evidence, judged
+on the bench landing"; it is not the planned-survey flag. That answers item 3 above.
+
+The S8 read took the 425 ft as a depth. It now reads depth as the hook does (`scripts/box_recon_shadow.py`, `S8_SQL` and
+`s8_ok`): no evidence, no depth test. Re-scored today, the stick passes. The night's stored report and the bar's recorded
+result (21 of 22) are left as written.
+
+The verdict itself is thin, not wrong by the rule: an assumed depth and 0.505 of a leg. It is most likely a WCB_1 well (its
+sibling COWDEN 32D 1HL lands at 9,676 ft) taking out a WCB_2 stick while the DSU's two WCB_1 sticks stay open.
