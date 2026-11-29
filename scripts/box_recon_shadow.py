@@ -61,9 +61,14 @@ GROUP BY 1, 2
 """
 
 # S8: an independent read of each stick that went to producing: the well as the warehouse holds it (raw wellstick, flat 46 m corridor).
+# Depth is the hook's depth EVIDENCE (etl.box_recon JUDGE_SQL): never a planned survey; the survey lateral median, else the header
+# TVD unless it is a round 100; at least MIN_DEPTH_FT. A header of 425 ft is not a depth (night 4, well 4232941854): without the
+# floor this read failed a stick the hook had judged on the bench landing. No evidence = the depth test is not applied.
 S8_SQL = """
 SELECT s.location_id, e.api10, e.first_production_date, e.formation_blueox AS well_code, s.formation_blueox AS bench, s.target_tvd_ft,
-       CASE WHEN COALESCE(e.directional_survey_is_planned, FALSE) THEN NULL ELSE COALESCE(sv.lat_tvd_p50_ft, e.tvd_ft) END AS well_tvd_ft,
+       CASE WHEN COALESCE(e.directional_survey_is_planned, FALSE) THEN NULL
+            WHEN sv.lat_tvd_p50_ft IS NOT NULL THEN CASE WHEN sv.lat_tvd_p50_ft >= __MIN_DEPTH__ THEN sv.lat_tvd_p50_ft END
+            WHEN e.tvd_ft >= __MIN_DEPTH__ AND mod(e.tvd_ft, 100) <> 0 THEN e.tvd_ft::float8 END AS well_tvd_ft,
        COALESCE(sv.is_uturn, FALSE) AS is_uturn,
        (SELECT max(extensions.ST_Length(extensions.ST_Intersection(g.geom,
                      extensions.ST_Buffer(COALESCE(CASE WHEN sv.is_uturn THEN sv.lateral_geom END, e.wellstick_geom)::extensions.geography,
@@ -75,7 +80,16 @@ JOIN box.location_stick s ON s.location_id = x.location_id
 JOIN box.location_set t ON t.set_id = s.set_id AND t.is_record
 LEFT JOIN curated.wells_enriched e ON e.api10::text = x.api10
 LEFT JOIN curated.well_lateral_survey sv ON sv.api10 = e.api10
-"""
+""".replace("__MIN_DEPTH__", str(br.MIN_DEPTH_FT))
+
+
+def s8_ok(r: dict) -> bool:
+    """S8 for one newly producing stick: a first production date, leg share >= MATCH, and, where the well has depth evidence,
+    within ANY_TAG_FT of the target or the same code within SAME_CODE_FT. A well with no depth evidence is not failed on depth."""
+    dv = None if r["well_tvd_ft"] is None else abs(float(r["well_tvd_ft"]) - float(r["target_tvd_ft"]))
+    return bool(r["first_production_date"] is not None and (r["best_leg_share"] or 0) >= br.MATCH
+                and (dv is None or dv <= br.ANY_TAG_FT or (r["well_code"] == r["bench"] and dv <= br.SAME_CODE_FT)))
+
 
 _DEPENDS = """
 SELECT DISTINCT d.refobjid::regclass::text, v.relname
@@ -289,9 +303,7 @@ def cmd_night(out: Path, run_id: int | None) -> dict:
         newly = [r for r in log if r["cause"] == "well" and r["new_status"] == "producing" and r["old_status"] != "producing" and r["new_api10"]]
         rep["s8"] = _ro(S8_SQL, ([r["location_id"] for r in newly], [str(r["new_api10"]) for r in newly])) if newly else []
         for r in rep["s8"]:
-            dv = None if r["well_tvd_ft"] is None else abs(float(r["well_tvd_ft"]) - float(r["target_tvd_ft"]))
-            r["ok"] = bool(r["first_production_date"] is not None and (r["best_leg_share"] or 0) >= br.MATCH
-                           and (dv is None or dv <= br.ANY_TAG_FT or (r["well_code"] == r["bench"] and dv <= br.SAME_CODE_FT)))
+            r["ok"] = s8_ok(r)
         i, t = rep["identities"], rep["two_sticks"]
         md += [*_count_table(rep["counts"]), "",
                (f"Identities: {i['status_rows']:,} status rows, {i['distinct_locations']:,} locations, {i['record_sticks']:,} record sticks "
@@ -301,7 +313,8 @@ def cmd_night(out: Path, run_id: int | None) -> dict:
                *[f"| {x['cause']} | {x['old']} | {x['new']} | {x['n']:,} |" for x in rep["log_by_transition"][:20]], "",
                f"Crowded flag changes: {rep['crowded_changes']}. Stale DSU x bench: {len(stale)}. Conflict queue: {len(rep['conflict_queue'])} sticks.",
                _two_line(t),
-               f"S8, sticks newly producing: {len(rep['s8'])}; independent read agrees on {sum(r['ok'] for r in rep['s8'])}.", "",
+               (f"S8, sticks newly producing: {len(rep['s8'])}; independent read agrees on {sum(r['ok'] for r in rep['s8'])} "
+                f"({sum(r['well_tvd_ft'] is None for r in rep['s8'])} with no depth evidence, not tested on depth)."), "",
                "## Against sql/68, per well", "", *_sbs_lines(rep["sql68_side_by_side"])]
     elif run["status"] == "written":
         md += ["A later night has replaced the status table; this report carries the run row and its log only.", "",

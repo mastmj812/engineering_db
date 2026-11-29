@@ -77,3 +77,16 @@ def test_an_out_of_band_run_is_never_a_night():
     assert [sh.night_number(runs, i) for i in (3, 4, 5, 6, 7, 8)] == [None, None, None, 1, None, 2]
     again = [*runs, {"run_id": 9, "status": "written", "set_ids": [23, 24]}]            # another flip: the count restarts by itself
     assert sh.week_sets(again) == [23, 24] and [sh.night_number(again, i) for i in (6, 8, 9)] == [None, None, 1]
+
+
+def test_s8_reads_depth_as_the_hook_does():
+    # the same evidence rule as etl.box_recon JUDGE_SQL: survey median else a non-round header, never under MIN_DEPTH_FT
+    assert f">= {sh.br.MIN_DEPTH_FT} THEN sv.lat_tvd_p50_ft" in sh.S8_SQL and f"e.tvd_ft >= {sh.br.MIN_DEPTH_FT} AND mod(e.tvd_ft, 100) <> 0" in sh.S8_SQL
+    assert "__MIN_DEPTH__" not in sh.S8_SQL and "COALESCE(sv.lat_tvd_p50_ft, e.tvd_ft)" not in sh.S8_SQL
+    base = {"first_production_date": "2018-03-15", "best_leg_share": 0.505, "well_code": "WCB_1", "bench": "WCB_2", "target_tvd_ft": 9831.9}
+    assert sh.s8_ok({**base, "well_tvd_ft": None})            # night 4, well 4232941854: header 425 ft is no evidence
+    assert not sh.s8_ok({**base, "well_tvd_ft": 9500.0})      # real depth 332 ft off, another code
+    assert sh.s8_ok({**base, "well_tvd_ft": 9703.8})          # within 150 ft whatever the tag
+    assert sh.s8_ok({**base, "well_code": "WCB_2", "well_tvd_ft": 9400.0})   # same code within 500 ft
+    assert not sh.s8_ok({**base, "well_tvd_ft": None, "best_leg_share": 0.49})
+    assert not sh.s8_ok({**base, "well_tvd_ft": None, "first_production_date": None})
