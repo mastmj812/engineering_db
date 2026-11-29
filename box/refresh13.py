@@ -11,13 +11,19 @@
   chain(...)          the ordered commands of one refresh: read-only steps run by scripts.box_refresh, every store a separate go.
 
 Step 19 (D130): a refresh is one basin's - its record run, its groups (GROUPS_BY_BASIN), its extents; the other basin's record is
-never read or touched. The Midland groups join GROUPS_BY_BASIN at step 23.
+never read or touched. The Midland groups are the nine of the step-23 record (box/step21.GROUPS, the groups
+scripts.box_record23_midland builds), each with the one tag and the one extent bench box/production.PRODUCTION_BENCHES gives it
+(D128 / D135). The Midland chain differs from the Delaware one in three commands: no pool refresh (the pool is the frozen
+box/step21.POOL_DIR), the base build and base store are scripts.box_record23_midland, and the water build names the groups.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 from typing import Any
+
+from box import production as pr
+from box import step21 as st21
 
 LAG_MONTHS = 4  # D126; since phase 8 (2026-11-25) the ONLY trigger - the Novi-vintage one is gone
 EXTENT_N = 10  # D126 = D17's N
@@ -30,12 +36,17 @@ GROUPS: dict[str, tuple[tuple[str, ...], str]] = {
     "AVA_2": (("AVA_2",), "AVA_2"), "BS2_C": (("BS2_C",), "BS2_C"), "BS3_S": (("BS3_S",), "BS3_S"), "BS3_C": (("BS3_C",), "BS3_C"),
     "WCB_2": (("WCB_2",), "WCB_2"), "BS1_S": (("BS1_S",), "BS1_S"),
 }
-GROUPS_BY_BASIN: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {"delaware": GROUPS}
+# the Midland record's groups in its build order (scripts.box_record23_midland.GROUPS = box/step21.GROUPS), tags and extent
+# bench from the production table the build reads its universe with; tests pin the literal values
+MIDLAND_GROUPS: dict[str, tuple[tuple[str, ...], str]] = {
+    g: (tuple(sorted(pr.PRODUCTION_BENCHES[g][2])), pr.PRODUCTION_BENCHES[g][1]) for g in st21.GROUPS}
+GROUPS_BY_BASIN: dict[str, dict[str, tuple[tuple[str, ...], str]]] = {"delaware": GROUPS, "midland": MIDLAND_GROUPS}
+MIDLAND_POOL_DIR = st21.POOL_DIR.as_posix()
 
 
 def groups_for(basin: str) -> dict[str, tuple[tuple[str, ...], str]]:
     if basin not in GROUPS_BY_BASIN:
-        raise ValueError(f"no record-run groups for basin {basin!r} yet (Midland joins at step 23); known {sorted(GROUPS_BY_BASIN)}")
+        raise ValueError(f"no record-run groups for basin {basin!r}; known {sorted(GROUPS_BY_BASIN)}")
     return GROUPS_BY_BASIN[basin]
 
 
@@ -75,20 +86,37 @@ FROM box.forecast_run r WHERE r.is_record AND r.basin = %(basin)s
 """
 
 
-def chain(pool_dir: str, out: str, workers: int, basin: str = "delaware") -> list[dict[str, Any]]:
-    """The refresh of ONE basin (D130), in order. `go` = a WRITE to the database that needs Michael's explicit go (each its own)."""
+def _builds(pool_dir: str, out: str, workers: int, basin: str) -> list[dict[str, Any]]:
+    """The basin's own first steps: its analog pool, the base build, the water build, the base store."""
     benches = ",".join(groups_for(basin))
+    water = f"python -m scripts.box_water_run build --run-pkl {out}/run.pkl --out {out}_water"
+    if basin == "midland":
+        return [
+            {"step": f"analog pool: the frozen Midland pool {MIDLAND_POOL_DIR} (box/step21.POOL_DIR); scripts.box_pool_refresh has no "
+                     "Midland path, so the build reads that pool as committed", "go": False, "cmd": "-"},
+            {"step": "build (read-only, ~6 h, resumes per group)", "go": False,
+             "cmd": f"python -m scripts.box_record23_midland build --source box_sticks --groups {benches} --workers {workers} --out {out}"},
+            {"step": "water build (read-only, ~35 min)", "go": False, "cmd": f"{water} --groups {benches} --workers {workers}"},
+            {"step": "store the base run (not record)", "go": True, "cmd": f"python -m scripts.box_record23_midland store --out {out}"},
+        ]
     return [
         {"step": "pool refresh (read-only; Michael confirms the added wells, then commit the directory)", "go": False,
          "cmd": f"python -m scripts.box_pool_refresh --out {pool_dir}"},
         {"step": "build (read-only, ~7 h, resumes per group)", "go": False,
          "cmd": f"python -m scripts.box_pud_run build --source box_sticks --selection r2 --wells {pool_dir} --benches {benches} "
                 f"--workers {workers} --out {out}"},
-        {"step": "water build (read-only, ~40 min)", "go": False,
-         "cmd": f"python -m scripts.box_water_run build --run-pkl {out}/run.pkl --out {out}_water --workers {workers}"},
-        # the chain run on live at the BOX sticks cutover (2026-11-24, docs/box_sticks/phase6-2026-11-23/STEP4A.md, STEP4B.md):
-        # the base run is never the record; the derived (proximity) run is flipped on its own go
+        {"step": "water build (read-only, ~40 min)", "go": False, "cmd": f"{water} --workers {workers}"},
         {"step": "store the base run (not record)", "go": True, "cmd": f"python -m scripts.box_pud_run store --out {out}"},
+    ]
+
+
+def chain(pool_dir: str, out: str, workers: int, basin: str = "delaware") -> list[dict[str, Any]]:
+    """The refresh of ONE basin (D130), in order. `go` = a WRITE to the database that needs Michael's explicit go (each its own).
+    `pool_dir` is the Delaware pool refresh directory; the Midland build takes no pool argument and ignores it."""
+    # the chain run on live at the BOX sticks cutover (2026-11-24, docs/box_sticks/phase6-2026-11-23/STEP3.md, STEP4A.md, STEP4B.md):
+    # the base run is never the record; the derived (proximity) run is flipped on its own go
+    return [
+        *_builds(pool_dir, out, workers, basin),
         {"step": "store water on it", "go": True, "cmd": f"python -m scripts.box_water_run store --out {out}_water --run-id <base>"},
         {"step": "proximity re-measure (read-only; leg by leg on U-turn sticks)", "go": False,
          "cmd": f"python -m scripts.box_record23 measure --basin {basin} --src-run <base> --out {out}_prox"},

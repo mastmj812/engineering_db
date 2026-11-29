@@ -41,3 +41,72 @@ def test_groups_match_the_prospective_definition():
 
     assert set(r13.GROUPS) == set(ps.GROUPS)
     assert all(list(r13.GROUPS[g][0]) == ps.DEFINITION["cohort"]["groups"][g]["formations"] for g in r13.GROUPS)
+
+
+def test_midland_groups_are_the_step23_records():
+    """The nine groups scripts.box_record23_midland builds, in its order; one warehouse tag and one extent bench each (D128 / D135)."""
+    from box import production as pr
+    from scripts import box_record23_midland as mid
+
+    g = r13.groups_for("midland")
+    assert list(g) == list(mid.GROUPS)
+    assert g == {"MID_WCA_1": (("WCA_1",), "WCA_1"), "MID_WCB_1": (("WCB_1",), "WCB_1"), "MID_WCB_2": (("WCB_2",), "WCB_2"),
+                 "MID_WCC": (("WCC",), "WCC"), "MID_WCD": (("WCD",), "WCD"), "MID_MS": (("MS",), "MS"), "MID_JM": (("JM",), "JM"),
+                 "MID_LSSH": (("LSSH",), "LSSH"), "MID_DEAN": (("DEAN",), "DEAN")}
+    assert pr.run_basin(list(g)) == "midland"
+    assert all(pr.PRODUCTION_BENCHES[k] == ("midland", bench, frozenset(forms)) for k, (forms, bench) in g.items())
+    assert r13.groups_for("delaware") is r13.GROUPS and not set(g) & set(r13.GROUPS)
+
+
+def test_midland_chain_prints_the_midland_build_and_the_same_gos():
+    c = r13.chain("ignored", "runs/m", 14, "midland")
+    d = r13.chain("docs/box/pool-x", "runs/x", 14, "delaware")
+    assert [s["go"] for s in c] == [s["go"] for s in d] and len(c) == len(d)
+    build = next(s for s in c if s["step"].startswith("build"))
+    groups = ",".join(r13.MIDLAND_GROUPS)
+    assert build["cmd"] == f"python -m scripts.box_record23_midland build --source box_sticks --groups {groups} --workers 14 --out runs/m"
+    water = next(s for s in c if s["step"].startswith("water build"))
+    assert f"--groups {groups}" in water["cmd"] and "--run-pkl runs/m/run.pkl" in water["cmd"]  # box_water_run's default groups are Delaware's
+    assert not any("box_pud_run" in s["cmd"] or "box_pool_refresh" in s["cmd"] or "ignored" in s["cmd"] for s in c)
+    assert c[0]["cmd"] == "-" and r13.MIDLAND_POOL_DIR in c[0]["step"] and not c[0]["go"]
+    assert next(s for s in c if s["step"].startswith("store the base run"))["cmd"] == "python -m scripts.box_record23_midland store --out runs/m"
+    assert not any("--record" in s["cmd"] for s in c)  # the base run is never a record
+    prox = [s["cmd"] for s in c if "box_record23 " in s["cmd"]]
+    assert len(prox) == 3 and all("--basin midland" in x for x in prox)
+    assert any("box_prune_runs" in s["cmd"] and "--basin midland" in s["cmd"] for s in c)
+    assert not any("delaware" in s["cmd"] for s in c)
+    writes = [s for s in c if " store" in s["cmd"] or "prune" in s["cmd"] or " flip" in s["cmd"]]
+    assert len(writes) == 5 and all(s["go"] for s in writes)
+
+
+def test_midland_chain_commands_parse(monkeypatch):
+    """Every printed Midland build / store command is one the script's own parser accepts."""
+    from scripts import box_record23_midland as mid
+
+    seen = []
+    monkeypatch.setattr(mid, "cmd_build", lambda a: seen.append(("build", a)) or 0)
+    monkeypatch.setattr(mid, "cmd_store", lambda a: seen.append(("store", a)) or 0)
+    for s in r13.chain("ignored", "runs/m", 14, "midland"):
+        if "box_record23_midland" in s["cmd"]:
+            assert mid.main(s["cmd"].split()[3:]) == 0
+    assert [k for k, _ in seen] == ["build", "store"]
+    assert seen[0][1].groups == list(r13.MIDLAND_GROUPS) and seen[0][1].source == "box_sticks" and seen[0][1].workers == 14
+
+
+def test_refresh_script_pool_rule_per_basin(tmp_path):
+    import pytest
+
+    from scripts import box_refresh as br
+
+    assert br.pool_for(None, "midland").as_posix() == r13.MIDLAND_POOL_DIR == "docs/box/pool-midland-2026-10-31"
+    assert br.pool_for(br.Path(r13.MIDLAND_POOL_DIR), "midland").as_posix() == r13.MIDLAND_POOL_DIR
+    with pytest.raises(SystemExit, match="takes no other"):
+        br.pool_for(tmp_path, "midland")
+    with pytest.raises(SystemExit, match="--pool is required"):
+        br.pool_for(None, "delaware")
+    assert br.pool_for(tmp_path, "delaware") == tmp_path
+
+
+def test_lag_rule_is_basin_blind():
+    """The trigger is settled (D126): one LAG_MONTHS for both basins, and the state query carries no basin-specific rule."""
+    assert r13.LAG_MONTHS == 4 and r13.STATE_SQL.count("%(basin)s") == 1
