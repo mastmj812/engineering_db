@@ -656,55 +656,52 @@ COMMENT ON COLUMN curated.reconciled_inventory.match_overlap IS 'Fraction (0-1) 
 COMMENT ON COLUMN curated.reconciled_inventory.n_overlapping IS 'Count of producing wells each covering >= 50% of the PUD; >= 2 forces status = conflict (re-frac / ambiguous).';
 COMMENT ON COLUMN curated.reconciled_inventory.matched_first_prod IS 'First production date of the realizing well; splits realized into drift (after the Novi vintage) vs phantom (before it).';
 COMMENT ON COLUMN curated.reconciled_inventory.category IS 'Novi''s tag of the stick (PUD = BASE_CASE, RES = EMERGING), for audit splits only. D117: BOX and the apps do not key on it.';
-COMMENT ON COLUMN curated.reconciled_inventory.status IS 'Reconciliation status (any Novi stick, D117; remaining_pud is the legacy label for unrealized): remaining_pud + conflict = the DRILLABLE remaining inventory; realized_drift (drilled since the Novi vintage) and realized_phantom (already drilled before it) are NOT drillable. Producers Novi missed are the reverse pass, curated.net_new_pdp.';
+COMMENT ON COLUMN curated.reconciled_inventory.status IS 'Reconciliation status (any Novi stick, D117; remaining_pud is the legacy label for unrealized): remaining_pud + conflict = the DRILLABLE remaining inventory; realized_drift (drilled since the Novi vintage) and realized_phantom (already drilled before it) are NOT drillable. The reverse pass (producers Novi missed, formerly curated.net_new_pdp) is retired.';
 
--- curated.net_new_pdp (matview, sql/25)
-COMMENT ON COLUMN curated.net_new_pdp.api10 IS '10-digit API of the post-vintage producing horizontal that no Novi PUD anticipated; unique key.';
-COMMENT ON COLUMN curated.net_new_pdp.basin_blueox IS 'Basin slug: delaware or midland.';
-COMMENT ON COLUMN curated.net_new_pdp.formation_blueox IS 'Blue Ox bench code of the well (TVD-corrected producing code, sql/23 override applied).';
-COMMENT ON COLUMN curated.net_new_pdp.tvd IS 'Landing true vertical depth, ft (from the producing reference).';
-COMMENT ON COLUMN curated.net_new_pdp.first_production_date IS 'First production date; by definition after the loaded Novi vintage (curated.intel_vintage_date()).';
-COMMENT ON COLUMN curated.net_new_pdp.operator IS 'Current operator of the well.';
-COMMENT ON COLUMN curated.net_new_pdp.ll_ft IS 'Lateral length, ft.';
-COMMENT ON COLUMN curated.net_new_pdp.survey_planned IS 'TRUE = directional survey is a pre-drill plan (provisional formation/TVD; mostly NM).';
-COMMENT ON COLUMN curated.net_new_pdp.wellstick_geom IS 'Lateral stick geometry (LINESTRING, EPSG:4326) for mapping; GIST-indexed.';
-COMMENT ON COLUMN curated.net_new_pdp.best_pud_overlap IS 'Max fraction (0-1) of any same-bench PUD lateral covered by this well''s +/-150 ft corridor; < 0.2 by definition (else the PUD counts as realized/conflict, not net-new).';
+-- curated.net_new_pdp: retired (BOX sticks phase 8, docs/box_sticks_plan.md); its comments were removed
+-- here so this file applies whether or not the matview still stands.
 
--- curated.erebor_locations (matview, sql/22) -- read directly by the land team via GIS
-COMMENT ON COLUMN curated.erebor_locations.stick_id IS 'Row id. Positive = a Novi Intelligence stick (PUD/RES undrilled location); NEGATIVE = a producing well (PDP), where the id is minus its 10-digit API number.';
-COMMENT ON COLUMN curated.erebor_locations.unique_id IS '10-digit API number for producing (PDP) rows; Novi well name for PUD/RES rows.';
-COMMENT ON COLUMN curated.erebor_locations.category IS 'PDP = producing well (from the warehouse, what physically exists), PUD = Novi base-case undrilled location, RES = Novi emerging/resource location.';
+-- curated.erebor_locations (matview, sql/22) -- read directly by the land team via GIS.
+-- Undrilled rows are BOX sticks since the cutover (phase 6); the Novi-stick columns are kept for shape and are NULL.
+COMMENT ON COLUMN curated.erebor_locations.stick_id IS 'Location key. BOX stick (undrilled location): box.location.location_id, 10,000,001 and up. Producing well (PDP): minus its 10-digit API number. The sign is load-bearing: never abs() it.';
+COMMENT ON COLUMN curated.erebor_locations.unique_id IS 'BOX stick: its name ''<Novi DSU id>-<bench>-<slot>''. Producing well: the 10-digit API number.';
+COMMENT ON COLUMN curated.erebor_locations.category IS 'BOX = an undrilled BOX stick of the record stick set; PDP = a producing horizontal well (from the warehouse, what physically exists). Novi PUD / RES sticks are no longer here (curated.intel_locations).';
 COMMENT ON COLUMN curated.erebor_locations.basin IS 'Basin slug: delaware or midland.';
-COMMENT ON COLUMN curated.erebor_locations.formation IS 'Raw vendor formation name (free text, inconsistent casing) -- display only. Group and filter on formation_blueox instead.';
-COMMENT ON COLUMN curated.erebor_locations.formation_blueox IS 'Standardized Blue Ox bench code (e.g. WCA_1, WCB_2, BS2) -- the formation field of record for grouping/filtering. NULL = unmapped.';
+COMMENT ON COLUMN curated.erebor_locations.formation IS 'BOX stick: the bench code (same as formation_blueox). Producing well: the raw vendor formation name (free text) -- display only. Group and filter on formation_blueox.';
+COMMENT ON COLUMN curated.erebor_locations.formation_blueox IS 'Standardized Blue Ox bench code (e.g. WCA_1, WCB_2, BS2_S) -- the formation field of record. BOX stick: the bench the stick was generated on.';
 COMMENT ON COLUMN curated.erebor_locations.basin_blueox IS 'Blue Ox basin slug (delaware/midland), aligned with formation_blueox.';
-COMMENT ON COLUMN curated.erebor_locations.formation_blueox_source IS 'How the bench code was assigned: pdp_join / inferred / crosswalk (Novi sticks, sql/19) or the wells crosswalk chain (PDP rows).';
-COMMENT ON COLUMN curated.erebor_locations.recon_status IS 'Reconciliation tag: remaining_pud + conflict = the DRILLABLE remaining inventory; realized_drift / realized_phantom = stick slots already drilled (not inventory; PUD or RES, D117); net_new_pdp = a producing well Novi never inventoried; NULL = RES stick or ordinary PDP.';
-COMMENT ON COLUMN curated.erebor_locations.deplet_t IS 'Novi depletion tier for PUD/RES: Tier-1..Tier-4, where Tier-4 = most depleted (drained by offset production). NULL on PDP rows (producing wells are not depletion-scored).';
-COMMENT ON COLUMN curated.erebor_locations.rqs IS 'Novi ML rock-quality score (signed, unitless; higher = better rock), oil stream. PUD rows from the Novi stick; PDP rows from the Novi PDP class joined by api10 (NULL if Novi does not carry/score the well). RES rows are NULL (Novi does not score EMERGING). Vendor screen.';
-COMMENT ON COLUMN curated.erebor_locations.rqt IS 'Novi ML rock-quality tier, Tier-1 (best) .. Tier-4: quartiles of rqs cut per basin over Novi''s whole scored population (PDP + BASE_CASE), so PUD and PDP tiers share one scale. This is the "rock quality quartile" in Novi''s corporate research notes. NULL on RES and on unscored PDP. Vendor screen.';
-COMMENT ON COLUMN curated.erebor_locations.operator IS 'Operator name: Novi-reported for PUD/RES, current operator from the warehouse for PDP.';
-COMMENT ON COLUMN curated.erebor_locations.pad_name IS 'Novi DSU pad name (Delaware PUD only as of 2025Q3). NULL for PDP -- the gun-barrel assigns pads spatially instead.';
-COMMENT ON COLUMN curated.erebor_locations.tvd IS 'True vertical depth, ft.';
-COMMENT ON COLUMN curated.erebor_locations.ll_ft IS 'Lateral length, ft.';
-COMMENT ON COLUMN curated.erebor_locations.npv5 IS 'Novi pre-computed NPV at 5% discount, USD, flat deck. Vendor SCREEN only, not authoritative economics. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.npv10 IS 'Novi pre-computed NPV at 10% discount, USD, flat deck. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.npv15 IS 'Novi pre-computed NPV at 15% discount, USD, flat deck. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.npv20 IS 'Novi pre-computed NPV at 20% discount, USD, flat deck. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.npv25 IS 'Novi pre-computed NPV at 25% discount, USD, flat deck. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.pv5 IS 'Novi pre-computed present value at 5% discount, USD. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.pv10 IS 'Novi pre-computed present value at 10% discount, USD. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.pv15 IS 'Novi pre-computed present value at 15% discount, USD. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.pv20 IS 'Novi pre-computed present value at 20% discount, USD. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.pv25 IS 'Novi pre-computed present value at 25% discount, USD. Vendor screen only. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.oil_eur IS 'Novi 30-yr oil EUR, bbl (vendor forecast horizon, not the suite''s 50-yr technical EUR). NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.gas_eur IS 'Novi 30-yr gas EUR, Mcf. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.wti_price IS 'Flat WTI oil price behind the Novi economics, USD/bbl. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.hh_price IS 'Flat Henry Hub gas price behind the Novi economics, USD/MMBtu. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.ngl_price IS 'Flat NGL price behind the Novi economics, USD/bbl. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.wti_diff IS 'Oil price differential vs WTI in the Novi deck, USD/bbl. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.hh_diff IS 'Gas price differential vs Henry Hub in the Novi deck, USD/MMBtu. NULL on PDP rows.';
-COMMENT ON COLUMN curated.erebor_locations.wellstick_geom IS 'Lateral stick geometry (LINESTRING, EPSG:4326): the drawn/planned lateral for PUD/RES, the warehouse wellstick for PDP. GIST-indexed map geometry.';
+COMMENT ON COLUMN curated.erebor_locations.formation_blueox_source IS 'box_sticks on a BOX stick (the generator placed it on that bench); the wells crosswalk / tag-rule chain on a producing well.';
+COMMENT ON COLUMN curated.erebor_locations.recon_status IS 'BOX stick: the nightly reconciliation (curated.box_location_status, sql/74): open / permitted / pending / conflict, or crowded (a producer inside the stick''s envelope at another landing); NULL = not judged yet. conflict and crowded sticks carry no BOX forecast; a producing stick is not a row at all. Producing well: NULL.';
+COMMENT ON COLUMN curated.erebor_locations.deplet_t IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.rqs IS 'NULL on every row since phase 7 item 2 (docs/box_sticks_plan.md): kept for shape. Novi''s rock-quality score of a drilled well is in curated.intel_locations (category PDP), for comparison only.';
+COMMENT ON COLUMN curated.erebor_locations.rqt IS 'NULL on every row since phase 7 item 2: kept for shape. Novi''s rock-quality tier of a drilled well is in curated.intel_locations (category PDP), for comparison only.';
+COMMENT ON COLUMN curated.erebor_locations.operator IS 'Producing well: current operator from the warehouse. NULL on a BOX stick.';
+COMMENT ON COLUMN curated.erebor_locations.pad_name IS 'BOX stick: the name of the Novi DSU the stick was generated in. NULL on a producing well.';
+COMMENT ON COLUMN curated.erebor_locations.tvd IS 'True vertical depth, ft. BOX stick: its landing TVD (box.location_stick.target_tvd_ft: same-bench producers first, the geologist''s grids where control is thin). Producing well: the well''s TVD.';
+COMMENT ON COLUMN curated.erebor_locations.ll_ft IS 'Lateral length, ft. BOX stick: completed lateral (both legs of a U-turn stick, without the turn arc). Producing well: the well''s lateral length.';
+COMMENT ON COLUMN curated.erebor_locations.npv5 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.npv10 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.npv15 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.npv20 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.npv25 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.pv5 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.pv10 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.pv15 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.pv20 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.pv25 IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.oil_eur IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.gas_eur IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.wti_price IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.hh_price IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.ngl_price IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.wti_diff IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.hh_diff IS 'NULL on every row since the BOX sticks cutover (docs/box_sticks_plan.md phase 6): a Novi stick attribute. The Novi sticks and this column''s values are in curated.intel_locations (sql/29).';
+COMMENT ON COLUMN curated.erebor_locations.wellstick_geom IS 'LineString, EPSG:4326; GIST-indexed. BOX stick: the drilled path (a U-turn stick: leg + turn arc + leg, so longer than ll_ft). Producing well: the wellstick.';
+COMMENT ON COLUMN curated.erebor_locations.pad_id IS 'BOX stick: id of the Novi DSU it was generated in (raw_novi_intel.pads.pad_id at the record set''s DSU vintage); erebor Highgrade groups sticks by it. NULL on a producing well.';
+COMMENT ON COLUMN curated.erebor_locations.inventory_class IS 'Same as category since the BOX sticks cutover (BOX / PDP).';
+
+-- curated.novi_stick_locations: retired (BOX sticks phase 8, docs/box_sticks_plan.md); its comments were removed
+-- here so this file applies whether or not the matview still stands.
 
 -- ---------------------------------------------------------------------------
 -- Part 2: table-level comments (relations without an existing comment only;
@@ -901,7 +898,7 @@ COMMENT ON COLUMN curated.codev_context.n_codev_other_bench IS 'Codev neighbors 
 COMMENT ON COLUMN curated.codev_context.n_parent_other_bench IS 'Parent neighbors (online > 180 d earlier) in any other bench.';
 COMMENT ON COLUMN curated.codev_context.n_child_other_bench IS 'Child neighbors (online > 180 d later) in any other bench. Right-censored for young wells.';
 COMMENT ON FUNCTION curated.pdp_support_for_geom(geometry, text, double precision) IS
-'sql/30 offset-PDP support score family for an arbitrary stick geometry (deal-intake Gate 3 for narvi-generated locations): pdp_count_1/3/5mi, dist_nearest/3rd_nearest_ft, support_lateral_ft_5mi, n_offsets_5mi, offset_median_eur_ft, offset_median_cum12m_oil_per_ft, offset_median_tvd, tvd_delta_ft, tvd_excess_3mi_ft, wca_delta_ft. Same predicates as curated.intel_pdp_support (horizontal, same TVD-corrected formation_blueox, TVD +/-500 ft, >=6 mo produced, ll>0, 5-mi outer gate; unguarded 3-mi depth context). Any NULL input -> all scores NULL (not scorable); count 0 = scored and unsupported. LIVE against curated.wells (the matview is quarterly), so it can read slightly higher than intel_pdp_support between vintages. No inflation_ratio (needs a Novi forecast). sql/48.';
+'sql/30 offset-PDP support score family for an arbitrary stick geometry (deal-intake Gate 3 for narvi-generated locations): pdp_count_1/3/5mi, dist_nearest/3rd_nearest_ft, support_lateral_ft_5mi, n_offsets_5mi, offset_median_eur_ft, offset_median_cum12m_oil_per_ft, offset_median_tvd, tvd_delta_ft, tvd_excess_3mi_ft, wca_delta_ft. The offset-support predicate set of record (horizontal, same TVD-corrected formation_blueox, TVD +/-500 ft, >=6 mo produced, ll>0, 5-mi outer gate; unguarded 3-mi depth context). Any NULL input -> all scores NULL (not scorable); count 0 = scored and unsupported. LIVE against curated.wells. The matview that first carried these predicates (sql/30) is retired. No inflation_ratio (needs a Novi forecast). sql/48.';
 
 -- =============================================================================
 -- 31 (part I) -- curated.dev_scenario (sql/50, plain view over codev_context).

@@ -16,18 +16,24 @@ docs/erebor_locations_materialization.md for rationale + measured before/after.
   4. validate: row counts by category, stick_id uniqueness (CONCURRENTLY needs it),
      a CONCURRENTLY refresh smoke test, and an index-usage check on the tile query.
 
-This is ALSO the canonical "last step" of a quarterly Novi reload: that sequence
-DROPs curated.intel_locations CASCADE (dropping this matview), so re-run this
-script after load_intel_sf --curated / apply_intel_formation_blueox /
-apply_reconciled_inventory / net_new_pdp / apply_intel_pdp_support to rebuild it
-(full sequence: .claude/skills/novi-quarterly-reload/SKILL.md).
+Quarterly Novi reload (.claude/skills/novi-quarterly-reload/SKILL.md): its LAST curated step is
+
+    python -m scripts.apply_erebor_locations --after-reload
+
+which re-applies the sql/31 comments and checks curated.erebor_locations still stands. That relation reads no Novi
+Intelligence relation since phase 7 item 2 (docs/box_sticks_plan.md) and is NOT dropped by a reload, so it is not touched
+and erebor stays up. (The Novi stick table sql/78 this step used to rebuild is retired, phase 8.)
+
+The full run (no flag) is for a structural rebuild that did drop curated.erebor_locations: curated.wells (sql/04) or
+curated.producing_reference (sql/20, e.g. apply_reconciled_inventory --rebuild-reference) rebuilt from scratch.
 
 Run from repo root in the venv:
-    python -m scripts.apply_erebor_locations
+    python -m scripts.apply_erebor_locations [--after-reload]
 """
 
 from __future__ import annotations
 
+import argparse
 import time
 from pathlib import Path
 
@@ -43,7 +49,41 @@ def _slice(text: str, start: str, end: str) -> str:
     return text[i:j]
 
 
-def main() -> None:
+def after_reload() -> int:
+    """The quarterly reload's last curated step: the sql/31 comments (the reload's CASCADE takes the intel matviews'
+    comments with them). curated.erebor_locations must be standing and is not touched. Until BOX sticks phase 8 this
+    step also rebuilt curated.novi_stick_locations (sql/78), which is retired."""
+    t0 = time.monotonic()
+    conn = get_connection()
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            q = cur.execute
+            el = q("SELECT c.relispopulated FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                   "WHERE n.nspname = 'curated' AND c.relname = 'erebor_locations' AND c.relkind = 'm'").fetchone()
+            if el is None or not el[0]:
+                raise SystemExit("curated.erebor_locations is missing or empty: something dropped it (a from-scratch rebuild of "
+                                 "curated.wells or curated.producing_reference?). Run the full python -m scripts.apply_erebor_locations.")
+            before = q("SELECT category, count(*) FROM curated.erebor_locations GROUP BY 1 ORDER BY 1").fetchall()
+            print("[1/2] re-apply data-dictionary comments (sql/31)", flush=True)
+            q((SQL / "31_comments.sql").read_text(encoding="utf-8"))
+            print("[2/2] validation", flush=True)
+            after = q("SELECT category, count(*) FROM curated.erebor_locations GROUP BY 1 ORDER BY 1").fetchall()
+            ok = after == before
+            print(f"    curated.erebor_locations untouched: {before} -> {after}: {ok}", flush=True)
+    finally:
+        conn.close()
+    print(f"=== {'DONE' if ok else 'FAILED'} in {time.monotonic() - t0:.0f}s ===", flush=True)
+    return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--after-reload", action="store_true",
+                    help="the quarterly reload's last step: sql/31 comments only; curated.erebor_locations is checked, not touched")
+    a = ap.parse_args(argv)
+    if a.after_reload:
+        return after_reload()
     t0 = time.monotonic()
     erebor = (SQL / "22_erebor_locations.sql").read_text(encoding="utf-8")
     s06 = (SQL / "06_curated_derived.sql").read_text(encoding="utf-8")
@@ -57,8 +97,7 @@ def main() -> None:
     try:
         conn.autocommit = True
         with conn.cursor() as cur:
-            print("[1/4] materialize curated.erebor_locations (sql/22) — "
-                  "WITH DATA + indexes", flush=True)
+            print("[1/4] materialize curated.erebor_locations (sql/22: BOX sticks + producing wells) — WITH DATA + indexes", flush=True)
             t = time.monotonic()
             cur.execute(erebor)
             print(f"    built in {time.monotonic() - t:.0f}s", flush=True)
@@ -125,7 +164,8 @@ def main() -> None:
     finally:
         conn.close()
     print(f"=== DONE in {time.monotonic() - t0:.0f}s ===", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

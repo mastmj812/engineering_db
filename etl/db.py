@@ -388,8 +388,11 @@ def settle(seconds: int | None = None) -> int:
 #   - codev_context (sql/47) reads wells + formation_blueox +
 #     formation_blueox_tvd (its last input), so it follows them directly;
 #     ~1.5 min basin-wide, no downstream matview dependents.
-#   - erebor_locations reads wells_enriched (over the matviews above) AND
-#     intel_locations, so it comes after both.
+#   - erebor_locations reads wells_enriched (over the matviews above), the
+#     record BOX stick set and its nightly status (curated.box_location_status,
+#     written by the etl/box_recon hook that runs before codev_context in this
+#     same refresh), and intel_locations (rock-quality scores of producing wells),
+#     so it comes after all of them.
 #   - intel_forecast_accuracy reads producing_reference, production and
 #     intel_locations (plus the quarterly-owned reconciled_inventory), so it
 #     follows erebor_locations; nightly refresh keeps its actuals current.
@@ -421,8 +424,11 @@ _CURATED_MATVIEWS: tuple[str, ...] = (
     "curated.production_forecast",
 )
 
-# Matviews allowed to be absent mid-quarterly-rebuild (the intel reload
-# DROP-CASCADEs them; apply_erebor_locations recreates them). A missing
+# Matviews allowed to be absent mid-rebuild. The quarterly intel reload
+# DROP-CASCADEs the intel ones; curated.erebor_locations is no longer one of
+# its victims (sql/22 reads no Novi Intelligence relation, BOX sticks phase 7
+# item 2) and stays listed for a structural rebuild of curated.wells or sql/20,
+# which still drops it until apply_erebor_locations recreates it. A missing
 # optional matview logs a warning and is skipped instead of failing the run —
 # same degradation refresh_all() encodes for erebor_locations.
 _OPTIONAL_MATVIEWS: frozenset[str] = frozenset(

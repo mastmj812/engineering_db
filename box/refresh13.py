@@ -1,7 +1,11 @@
 """BOX step 13b — the steady-state refresh's decisions of record as code (D126), DB-free apart from the read-only pulls.
 
-  due(...)            is a refresh due? A new Novi vintage, or the record's production-through lagging the warehouse by more
-                      than LAG_MONTHS (the safety net); on demand is Michael's call and needs no rule.
+  due(...)            is a refresh due? The record's production-through lagging the warehouse by more than LAG_MONTHS
+                      (D126, unchanged). A Novi Intelligence vintage is no longer a trigger (BOX sticks phase 8, Michael
+                      2026-11-25: locations are ours, Novi is comparison only); on demand is Michael's call and needs no
+                      rule. The warehouse date is max(prod_date), which a few early reporters carry about two months
+                      past a record's own data-through built the same day (run 36: 2026-09 against 2026-11), so
+                      "more than 4" is roughly a quarter of new production.
   extent_trigger(...) the D17 re-review trigger: >= EXTENT_N producers of a group's tags, first producing after its extent was
                       stored, with lateral midpoints OUTSIDE the extent and within EXTENT_X_MI of it.
   chain(...)          the ordered commands of one refresh: read-only steps run by scripts.box_refresh, every store a separate go.
@@ -15,7 +19,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-LAG_MONTHS = 4  # D126 safety net
+LAG_MONTHS = 4  # D126; since phase 8 (2026-11-25) the ONLY trigger - the Novi-vintage one is gone
 EXTENT_N = 10  # D126 = D17's N
 EXTENT_X_MI = 2.0  # D126 = D17's X
 MI_M = 1609.344
@@ -40,13 +44,9 @@ def months_between(a: dt.date, b: dt.date) -> int:
     return (b.year - a.year) * 12 + (b.month - a.month)
 
 
-def due(record_vintage: str, live_vintage: str, record_through: dt.date, live_through: dt.date, lag_months: int = LAG_MONTHS) -> tuple[bool, list[str]]:
-    reasons = []
-    if live_vintage > record_vintage:
-        reasons.append(f"new Novi vintage {live_vintage} (record {record_vintage})")
+def due(record_through: dt.date, live_through: dt.date, lag_months: int = LAG_MONTHS) -> tuple[bool, list[str]]:
     lag = months_between(record_through, live_through)
-    if lag > lag_months:
-        reasons.append(f"production-through lags the warehouse by {lag} months (> {lag_months}, the D126 safety net)")
+    reasons = [f"production-through lags the warehouse by {lag} months (> {lag_months}, D126)"] if lag > lag_months else []
     return bool(reasons), reasons
 
 
@@ -69,8 +69,7 @@ WHERE fb.basin_blueox = %(basin)s AND fb.formation_blueox = ANY (%(forms)s)
 """
 
 STATE_SQL = """
-SELECT r.run_id, r.report_version, r.data_through,
-       (SELECT max(report_version) FROM curated.intel_locations WHERE basin = %(basin)s) AS live_vintage,
+SELECT r.run_id, r.data_through,
        (SELECT max(prod_date) FROM curated.production) AS live_through
 FROM box.forecast_run r WHERE r.is_record AND r.basin = %(basin)s
 """
@@ -83,16 +82,21 @@ def chain(pool_dir: str, out: str, workers: int, basin: str = "delaware") -> lis
         {"step": "pool refresh (read-only; Michael confirms the added wells, then commit the directory)", "go": False,
          "cmd": f"python -m scripts.box_pool_refresh --out {pool_dir}"},
         {"step": "build (read-only, ~7 h, resumes per group)", "go": False,
-         "cmd": f"python -m scripts.box_pud_run build --selection r2 --wells {pool_dir} --benches {benches} --workers {workers} --out {out}"},
+         "cmd": f"python -m scripts.box_pud_run build --source box_sticks --selection r2 --wells {pool_dir} --benches {benches} "
+                f"--workers {workers} --out {out}"},
         {"step": "water build (read-only, ~40 min)", "go": False,
          "cmd": f"python -m scripts.box_water_run build --run-pkl {out}/run.pkl --out {out}_water --workers {workers}"},
-        {"step": "store the base run as record", "go": True, "cmd": f"python -m scripts.box_pud_run store --out {out} --record"},
+        # the chain run on live at the BOX sticks cutover (2026-11-24, docs/box_sticks/phase6-2026-11-23/STEP4A.md, STEP4B.md):
+        # the base run is never the record; the derived (proximity) run is flipped on its own go
+        {"step": "store the base run (not record)", "go": True, "cmd": f"python -m scripts.box_pud_run store --out {out}"},
         {"step": "store water on it", "go": True, "cmd": f"python -m scripts.box_water_run store --out {out}_water --run-id <base>"},
-        {"step": "proximity re-measure (read-only, D116)", "go": False,
-         "cmd": f"python -m scripts.box_step16d prox-measure --run-id <base> --box-db live --out {out}_prox --links-out {out}_prox_links"},
-        {"step": "proximity record: rollback rehearsal, then commit as record", "go": True,
-         "cmd": f"python -m scripts.box_prox_record store --src-run <base> --outcomes {out}_prox/pud_outcomes.csv.gz --runs {out}_prox_links"
-                " [--commit --record]"},
+        {"step": "proximity re-measure (read-only; leg by leg on U-turn sticks)", "go": False,
+         "cmd": f"python -m scripts.box_record23 measure --basin {basin} --src-run <base> --out {out}_prox"},
+        {"step": "store the derived run (not record): rollback rehearsal, then --commit", "go": True,
+         "cmd": f"python -m scripts.box_record23 store --basin {basin} --src-run <base> --outcomes {out}_prox/outcomes.csv.gz "
+                f"--links {out}_prox/pud_links.pkl [--commit]"},
+        {"step": "flip the record to the derived run (unpriced: econ blank until Steven prices it)", "go": True,
+         "cmd": f"python -m scripts.box_record23 flip --basin {basin} --run <derived> --allow-unpriced [--commit]"},
         {"step": f"prune every non-record {basin} run (D123 / D130)", "go": True,
          "cmd": f"python -m scripts.box_prune_runs --apply --include-priced --basin {basin}"},
         {"step": "Steven re-prices the new record (#eng-updates post = its own go)", "go": True, "cmd": "-"},

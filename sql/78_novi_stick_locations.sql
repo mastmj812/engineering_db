@@ -1,0 +1,16 @@
+-- =============================================================================
+-- 78 — RETIRED (2026-11-25). DO NOT RUN. -> sql/80_retire_novi_stick_relations.sql
+--
+-- This file built curated.novi_stick_locations.
+-- The Novi PUD / RES sticks in the shape curated.erebor_locations had before the BOX sticks cutover, for deal-intake.
+--
+-- BOX sticks phase 8 (docs/box_sticks_plan.md; Michael 2026-11-25): locations are BOX
+-- sticks and Novi Intelligence is comparison only, so the matview had no reader
+-- left. It was dropped on live on 2026-11-25 (sql/80, scripts.apply_retire_novi_sticks)
+-- and no script builds it. Re-creating it would put back a relation that makes
+-- Novi sticks look like usable locations.
+-- The Novi sticks themselves are in curated.intel_locations (+ curated.intel_formation_blueox for the bench), which the comparison reads.
+--
+-- The last real body of this file is at commit eb3d0d3. The number stays reserved
+-- so the sql/NN sequence remains canonical.
+-- =============================================================================
