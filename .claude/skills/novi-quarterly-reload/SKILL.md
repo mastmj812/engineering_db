@@ -13,8 +13,13 @@ retired — it now only loads the overlay geometries (step 6).
 **Hard rules before starting:**
 - Every step below that touches Supabase is DDL or a bulk write — get explicit
   user authorization for the reload as a whole AND run it off-hours: the
-  CASCADE rebuild drops `erebor_locations` (erebor map goes dark until the
-  final step) and the forecast load is ~50 min of heavy IO.
+  forecast load is ~50 min of heavy IO and the CASCADE rebuild drops the Novi
+  comparison relations (narvi's Novi-stick inventory and deal-intake read them
+  until BOX sticks phase 7 items 3 and 4 land). Since phase 7 item 2 it does NOT
+  drop `erebor_locations`, the land team's view, `wells_enriched` or
+  `codev_context`: erebor stays up through a reload. Novi Intelligence is
+  comparison data (Michael 2026-11-24); if a reload ever takes down something an
+  app reads for its own output, that is a defect to report, not a step to wait out.
 - Trigger is the nightly `intel_sf.report_check` warning (notify-only). The
   reload itself is always manual on user go-ahead.
 - Snowflake creds: `SNOWFLAKE_*` in `.env` (PAT used as password — the reader
@@ -74,23 +79,25 @@ Michael-only (removes it from the accuracy record permanently).
 ## 5. Curated CASCADE rebuild — FIXED ORDER (see memory: quarterly-rebuild-cascade-order)
 
 sql/29 CASCADE-drops the whole intel matview chain (`intel_formation_blueox`,
-`reconciled_inventory`, `net_new_pdp`, `intel_pdp_support`,
-`intel_forecast_accuracy`, `intel_pad_member`, `intel_pad_geom`, `erebor_locations`); sql/20 inside
-apply_reconciled_inventory additionally kills sql/23 + `wells_enriched` +
-`codev_context` (sql/47) + its `dev_scenario` view (sql/50) + `intel_forecast_accuracy_vintage` (sql/43; restored
-by apply_intel_forecast_accuracy below) — the script rebuilds sql/23 +
-wells_enriched + codev_context + dev_scenario in order (keep that if it's ever refactored).
+`reconciled_inventory`, `intel_forecast_accuracy`, `intel_pad_member`, `intel_pad_geom`). Three matviews that
+existed only to make Novi sticks usable as locations are RETIRED (BOX sticks phase 8, 2026-11-25) and are no longer
+built: `net_new_pdp` (sql/25), `intel_pdp_support` (sql/30, 100 of the 111 rebuild minutes of the 2026-11-25
+reload) and `novi_stick_locations` (sql/78). If one still stands on live the CASCADE drops it; do not re-create it. It no longer
+drops `erebor_locations` (sql/22 reads no Novi Intelligence relation since BOX sticks phase 7 item 2).
+apply_reconciled_inventory no longer rebuilds sql/20: it CHECKS that `producing_reference`, `formation_blueox_tvd`,
+`wells_enriched`, `codev_context` and `dev_scenario` stand (none reads Novi; the nightly keeps them) and builds
+sql/68 on them. `--rebuild-reference` is the old path (sql/20 -> 23 -> wells_enriched -> 47 -> 50) for a
+reprovision or a change to sql/20 itself; it DOES drop `erebor_locations`, so it ends with the full
+`python -m scripts.apply_erebor_locations`.
 
 ```powershell
 python -m scripts.load_intel_sf --curated              # sql/29: intel_locations/arps/forecast
 python -m scripts.apply_intel_pad_geom                 # sql/67: pads = Novi DSU polygons of this vintage (+stray hulls); erebor Highgrade
 python -m scripts.apply_intel_formation_blueox         # sql/19
-python -m scripts.apply_reconciled_inventory           # sql/20 -> sql/23 -> wells_enriched -> sql/47 -> sql/50 -> sql/68 (every Novi stick, D117; sql/21 retired)
-python -c "from scripts.load_intel_sf import run_sql_file; run_sql_file('25_net_new_pdp.sql')"
-python -m scripts.apply_intel_pdp_support              # sql/30 — must precede erebor_locations
+python -m scripts.apply_reconciled_inventory           # checks the producer objects, then sql/68 (every Novi stick, D117; sql/21 retired)
 python -m scripts.apply_intel_forecast_accuracy        # sql/38 + sql/43 (self-applies sql/26 first)
-python -m scripts.apply_erebor_locations               # FINAL step; restores refresh_all()
-                                                      #   + re-creates curated.box_scout_locations (sql/69 view, CASCADE victim of sql/22)
+python -m scripts.apply_erebor_locations --after-reload       # FINAL curated step: sql/31 comments; refuses if
+                                                       # erebor_locations is gone, and checks it is untouched
 python -c "from scripts.load_intel_sf import run_sql_file; run_sql_file('26_geography_indexes.sql')"
 ```
 
@@ -141,8 +148,9 @@ Otherwise the 3Q25 land grid + outline stay.
 - Row-count sanity: `intel_locations` ~252k (grows with vintage),
   `reconciled_inventory` = the mapped Novi STICK universe exactly — PUD + RES
   since D117 / sql/68 (2026-10-21), one row per stick with geometry and a
-  non-null formation_blueox; verify the identity, not a constant, `erebor_locations` ~262k, `intel_pdp_support`
-  ~204k (= PUD+RES universe).
+  non-null formation_blueox; verify the identity, not a constant; `erebor_locations` UNCHANGED by the reload (BOX
+  sticks + producing wells). `novi_stick_locations`, `intel_pdp_support` and `net_new_pdp` are retired (phase 8): absent
+  after a reload is correct.
 - EXPLAIN the erebor tile query (pattern in `apply_erebor_locations.py`) —
   must show the GiST/geography index, not a seq scan.
 - Load the erebor map + narvi inventory page against the live warehouse.
@@ -157,7 +165,12 @@ python -m scripts.trim_superseded_vintage --all-superseded --dry-run   # counts 
 python -m scripts.trim_superseded_vintage --all-superseded
 ```
 
-Deletes the superseded vintage's forecast rows with mop > 24 (chunked, with
+The other choice, Michael-only and per vintage, is the FULL delete
+(`python -m scripts.delete_superseded_vintage --report <report_name>`, dry run
+by default, `--go` deletes, then `apply_intel_forecast_accuracy`; first use
+Midland 2026Q3 on 2026-11-24, about 17 min). Never take it without his word.
+
+The trim deletes the superseded vintage's forecast rows with mop > 24 (chunked, with
 settle() pauses; verifies the sql/43 accuracy grain is untouched by refreshing
 it and comparing per-vintage direct-well counts; plain VACUUM at the end makes
 the freed pages reusable for the NEXT reload instead of growing provisioned
@@ -168,16 +181,29 @@ forecast + the anchored Arps tail (levels right, shape approximate past 2 yr).
 
 ## 9. BOX refresh (after step 7 verifies; plan step 13, D123 / D124 / D125 / D126)
 
+> **Since the BOX sticks cutover (2026-11-24) read this section with care.** The BOX records (Delaware run 36, Midland run 38)
+> run on OUR generated BOX sticks (`box.location_set` records), not on Novi sticks, and `curated.erebor_locations` carries BOX
+> sticks; the Novi sticks are in `curated.novi_stick_locations`. A new Novi vintage therefore no longer changes the BOX location
+> universe or its ids: it changes only the DSU polygons (if Novi ships new ones) and the Novi comparison data. The builds default
+> to `--source box_sticks`, and `python -m scripts.box_refresh plan` prints the chain that was run at the cutover (base store,
+> water, `box_record23 measure / store / flip`) for either basin: `--basin delaware` (the default, needs `--pool`) or
+> `--basin midland` (no `--pool`: the build is `box_record23_midland build` on the frozen pool
+> `docs/box/pool-midland-2026-10-31`, and the water build names the nine `MID_` groups). `box_refresh check --basin <basin>`
+> reads each record's production lag (step 0 below) and the extent trigger of its own groups. The numbered text below
+> describes the Novi-stick Delaware refresh as it was; where it differs from what `plan` prints, `plan` is right.
+
 BOX (schemas `box` / `box_econ`, app-owned; the ETL never touches them) forecasts every in-extent Delaware PUD of the 13
 record groups (WCA, BS2_S, WCXY_WCA1, WCB_1, WCC, AVA_0/1/2, BS1_S, BS2_C, BS3_C, BS3_S, WCB_2) with the r2 analog workup
 (D121), the proximity layer (D113 / D116) and water (D107-D110). A new Novi vintage changes the PUD universe and the stick ids,
 so BOX produces ONE new record run on top of the reloaded `intel_locations` / `reconciled_inventory`. The refresh contract is
 D126 (`docs/box/step13a-2026-10-26/CONTRACT.md`). **Every write below needs its own explicit go, separate from the reload's.**
 One record run PER BASIN (D130, sql/70): the chain below refreshes the Delaware record (`--basin delaware`, the default); it never
-reads or touches another basin's record. The Midland record joins this chain at BOX step 23.
+reads or touches another basin's record. The Midland record (nine `MID_` groups) has its own chain: `--basin midland`.
 
-0. **Is it due? (read-only)** `python -m scripts.box_refresh check`: a new vintage, or the record's production-through lagging the
-   warehouse by more than 4 months (D126 safety net), plus the extent re-review trigger per group (>= 10 producers first
+0. **Is it due? (read-only)** `python -m scripts.box_refresh check` (and `--basin midland`): the record's production-through lags the
+   warehouse by more than 4 months (D126, unchanged; about a quarter of new production). **A Novi Intelligence vintage is NOT a trigger any more** (BOX sticks
+   phase 8, 2026-11-25: locations are BOX sticks, Novi is comparison only), so a reload alone never calls for a BOX
+   refresh. Plus the extent re-review trigger per group (>= 10 producers first
    producing after the extent was stored, outside it within 2 mi). A due extent re-review is its own step (step-3 method +
    geology, D28), before the build. `python -m scripts.box_refresh plan --pool <dir> --out runs/<label>` prints the chain below
    with the exact commands.
