@@ -105,7 +105,7 @@ _CONSUMERS = {
     "curated.box_location_status_log": "history of curated.box_location_status (sql/74): one row per location per night it changed; audit",
     "curated.box_dsu_bench_stale": "regeneration work list (sql/74): DSU x bench holding a new producer, with an ESTIMATED stick count; no reader yet",
     "meta.box_recon_run": "nightly BOX sticks reconciliation run log + circuit breaker (etl/box_recon.py); shadow review (gate 5d)",
-    "curated.box_scout_locations":"land team / analyst_ro QGIS: undrilled locations with a BOX record-run forecast, Steven's default-deck econ for that run where priced (blank until then), minimal columns (sql/69 v4)",
+    "curated.box_scout_locations":"land team / analyst_ro QGIS: undrilled locations with a BOX record-run forecast, Steven's default-deck econ for that run where priced (blank until then), minimal columns (sql/69 v5)",
 }
 
 
