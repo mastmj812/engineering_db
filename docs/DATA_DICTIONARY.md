@@ -1,6 +1,6 @@
 # oilgas data dictionary
 
-*Generated 2026-11-25 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
+*Generated 2026-11-30 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
 
 ## Data flow
 
@@ -18,7 +18,7 @@
 
 ### `raw_novi.DirectionalSurveys` (table)
 
-~16,778,036 rows | nightly (scripts.run_daily raw load)
+~16,784,988 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -46,7 +46,7 @@
 
 Novi unified history+forecast time series. IsForecasted=false rows duplicate raw_novi."WellMonths" actuals; IsForecasted=true rows are Novi's algorithmic decline forecast. Curated layer should filter on IsForecasted=TRUE to isolate new information.
 
-~17,135,058 rows | nightly (scripts.run_daily raw load)
+~17,297,154 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -74,7 +74,7 @@ Novi unified history+forecast time series. IsForecasted=false rows duplicate raw
 
 Novi Insights extended per-well attributes (completion intensity, cums, EURs, spacing, peak rates), one row per API10. Nightly full TRUNCATE + COPY from the bulk TSV. Primary source behind curated.wells.
 
-~96,115 rows | nightly (scripts.run_daily raw load)
+~96,102 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -209,7 +209,7 @@ Novi Insights extended per-well attributes (completion intensity, cums, EURs, sp
 
 Novi Insights monthly production actuals, grain (API10, Year, Month). Nightly INCREMENTAL upsert of rows newer than the live max(ModifiedAt) watermark (full snapshot rewrite is too heavy for the instance); deletions caught by on-demand reconcile.
 
-~5,231,897 rows | nightly (scripts.run_daily raw load)
+~5,352,686 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -249,7 +249,7 @@ Novi Insights monthly production actuals, grain (API10, Year, Month). Nightly IN
 
 Novi Insights per-well spacing metrics (closest-well distance ft, wells in radius, avg of closest two), one row per API10. Nightly full TRUNCATE + COPY from the bulk TSV.
 
-~64,432 rows | nightly (scripts.run_daily raw load)
+~64,447 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -275,7 +275,7 @@ Novi Insights per-well spacing metrics (closest-well distance ft, wells in radiu
 
 Novi Insights well header mirror, one row per wellbore keyed API10 (some synthetic Novi APIs). Nightly full TRUNCATE + COPY from the bulk TSV (etl/novi/load.py; sync forces no_diffs=True). Column names are quoted PascalCase as shipped.
 
-~96,115 rows | nightly (scripts.run_daily raw load)
+~96,102 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -1317,7 +1317,7 @@ Novi DSU pad polygons from the quarterly shapefile drop, tagged (basin, report_v
 
 Maps raw upstream formation strings (Novi formation names or Enverus ENVInterval strings) to Blue Ox canonical nomenclature codes, per basin. Seeded from seeds/formation_crosswalk.csv. Joined by curated.wells on (basin, raw_value) to populate formation_blueox.
 
-~174 rows | static reference
+~196 rows | static reference
 
 | column | type | description |
 |---|---|---|
@@ -1426,7 +1426,7 @@ Candidate pool for TVD-aware sub-bench inference: curated laterals in the splitt
 
 DSU x bench of the record sets holding a producing well of that bench that the set never read, with >= 30 % of its lateral inside the DSU (sql/74). The work list of the next regeneration. est_sticks is an ESTIMATE of what a regeneration would leave: the lower of (sticks - sticks_out) and (sticks - new_producers, not below 0), sticks_out = the sticks these new producers took out by status or crowding. Measured against a regeneration (docs/box_sticks/phase5b-2026-11-19, 156 DSU x bench per basin): total -7.3 % Delaware / +7.8 % Midland, exactly right on 58 % / 64 % of rows, mean absolute error 0.5 sticks. DSU x bench outside this list barely move in a regeneration (under 5 % change count).
 
-~0 rows | on demand | consumers: regeneration work list (sql/74): DSU x bench holding a new producer, with an ESTIMATED stick count; no reader yet
+~5 rows | on demand | consumers: regeneration work list (sql/74): DSU x bench holding a new producer, with an ESTIMATED stick count; no reader yet
 
 | column | type | description |
 |---|---|---|
@@ -1494,9 +1494,9 @@ History of curated.box_location_status (sql/74): one row per location per night 
 
 ### `curated.box_scout_locations` (view)
 
-Land team's BOX locations (sql/69 v4): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven's default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run's econ). geom = the stick, EPSG 4326 LineString. box_tier: validated or provisional (report apart). EUR = raw 50-yr technical integral. Econ is Steven's, display only (D13). Plain view: always current with the latest BOX record run and Steven's latest push.
+Land team's BOX locations (sql/69 v5): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven's default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run's econ). geom = the stick, EPSG 4326 LineString. box_tier: validated or provisional (report apart). EUR = raw 50-yr technical integral. Econ is Steven's, display only (D13). Plain view: always current with the latest BOX record run and Steven's latest push.
 
-~0 rows | n/a (plain view, always current) | reads: `box.forecast_run`, `box.pud_forecast`, `box.pud_forecast_stream`, `box_econ.box_pud_econ`, `curated.erebor_locations` | consumers: land team / analyst_ro QGIS: undrilled locations with a BOX record-run forecast, Steven's default-deck econ for that run where priced (blank until then), minimal columns (sql/69 v4)
+~0 rows | n/a (plain view, always current) | reads: `box.forecast_run`, `box.pud_forecast`, `box.pud_forecast_stream`, `box_econ.box_pud_econ`, `curated.erebor_locations` | consumers: land team / analyst_ro QGIS: undrilled locations with a BOX record-run forecast, Steven's default-deck econ for that run where priced (blank until then), minimal columns (sql/69 v5)
 
 | column | type | description |
 |---|---|---|
@@ -1515,10 +1515,17 @@ Land team's BOX locations (sql/69 v4): one row per undrilled stick location that
 | `gas_eur_mcf_per_ft` | double precision | BOX gas EUR per lateral foot, mcf/ft. |
 | `water_eur_bbl` | double precision | BOX water EUR, bbl. |
 | `water_eur_bbl_per_ft` | double precision | BOX water EUR per lateral foot, bbl/ft. |
+| `pv0_mm` | double precision | Steven's undiscounted PV (PV0) at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
 | `pv10_mm` | double precision | Steven's PV10 at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
+| `pv15_mm` | double precision | Steven's PV15 at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
 | `pv20_mm` | double precision | Steven's PV20 at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
+| `pv25_mm` | double precision | Steven's PV25 at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
+| `pv30_mm` | double precision | Steven's PV30 at the econ_deck prices, $MM (display only); blank until Steven prices this record run. |
 | `irr_pct` | double precision | Steven's IRR, %; blank where he reports none or has not yet priced this record run. Summarise with a median, never a sum or mean. |
+| `roi` | double precision | Steven's return on investment at the econ_deck prices, as he reports it (display only); blank where he reports none or has not yet priced this record run. A per-location ratio: never sum it. |
+| `payback_months` | double precision | Steven's payback (months to payout) at the econ_deck prices; blank where the location never pays out in his run or he has not yet priced this record run. Summarise with a median, never a sum. |
 | `breakeven_wti_pv20` | double precision | Steven's breakeven WTI price at PV20, $/bbl (lower = better); blank until Steven prices this record run. |
+| `breakeven_reason` | text | Steven's note on breakeven_wti_pv20 (e.g. why it is blank or capped), as he reports it; blank where he gives none or has not yet priced this record run. |
 | `capex_mm` | double precision | Steven's capex, $MM; blank until Steven prices this record run. |
 | `econ_deck` | text | Price deck of the econ columns (Steven's default: WTI $70 / HH $3); blank until Steven prices this record run. |
 | `box_run_id` | bigint | BOX record run the forecast comes from (its basin's record: one record run per basin, D130). |
@@ -1582,7 +1589,7 @@ Per producing horizontal (api10; row set = curated.codev_context): vertical deve
 
 Enverus survey-derived lateral path (LateralLine WKT parsed to LINESTRING 4326), one row per api10 -- latest completion event that has a usable line (deliberately not latest-overall, so a newer completion row without a LateralLine cannot null out the well). Guards: literal-string 'NULL' sentinel rejected, LINESTRING% textual pre-filter, ST_NPoints >= 2, ST_IsValid, and geodesic length >= max(500 ft, 50% of the completion's laterallength_ft) -- Enverus occasionally ships valid-but-degenerate few-foot stubs that would displace the 4-point fallback. Built to fix u-turn/horseshoe sticks: the 4-point Novi SHL/LP/MP/BHL wellstick_geom in curated.wells degenerates when the lateral doubles back. Consumer: anduin header sync COALESCEs this over wells_enriched.wellstick_geom. Nightly refresh; standalone so sql/04 never rebuilds for stick-geometry work.
 
-~96,636 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
+~98,314 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
 
 | column | type | description |
 |---|---|---|
@@ -1691,7 +1698,7 @@ TVD-sanity audit, one row per producing horizontal (api10): local 40-NN per-benc
 
 Nightly tag-rule output, one row per judged producing horizontal (etl/tag_rule.py, replaced whole in one transaction behind the circuit breaker). applied_code is what sql/16 uses while the switch is on AND novi_raw / env_raw / tvd_ft / planned still equal the well's current inputs; otherwise the well keeps its vendor tag until the next run. Queue flags list what needs cards. sql/72.
 
-~56,404 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
+~56,438 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
 
 | column | type | description |
 |---|---|---|
@@ -2000,7 +2007,7 @@ Padded Novi Intelligence sticks (latest vintage, PUD + RES with geometry) mapped
 
 Producing curated wells (first_production_date NOT NULL, delaware/midland, mapped bench), one row per api10, pre-buffered into a +/-150 ft corridor and GiST-indexed. The spatial system of record for PUD reconciliation (curated.reconciled_inventory) and the sql/23 TVD audit: realized = co-extent overlap in-corridor, same bench, TVD-guarded. Refreshed nightly by etl.refresh / curated.refresh_all().
 
-~61,423 rows | nightly (etl.refresh, 5/16) | reads: `curated.formation_blueox`, `curated.wells`
+~61,522 rows | nightly (etl.refresh, 5/16) | reads: `curated.formation_blueox`, `curated.wells`
 
 | column | type | description |
 |---|---|---|
@@ -2019,7 +2026,7 @@ Producing curated wells (first_production_date NOT NULL, delaware/midland, mappe
 
 Well-month production actuals from raw_novi.WellMonths (soft-deleted rows excluded), ~5M rows. Grain: one row per well-month; key (api10, prod_year, prod_month). Refreshed nightly by etl.refresh via curated.refresh_all(), per-view with settle().
 
-~5,217,612 rows | nightly (etl.refresh, 8/16) | reads: `raw_novi.WellMonths`
+~5,337,938 rows | nightly (etl.refresh, 8/16) | reads: `raw_novi.WellMonths`
 
 | column | type | description |
 |---|---|---|
@@ -2103,7 +2110,7 @@ Regular VIEW (no storage, always fresh): production_normalized actuals UNION ALL
 
 Novi ML P50 forecast tail (raw_novi.ForecastWellMonths, IsForecasted=TRUE, ~17M rows) JOINed to curated.wells and normalized per 1,000 ft; column-identical to production_normalized for clean UNION. Key (api10, prod_year, prod_month); MoP 1-600. Nightly refresh is gated on ForecastWellMonths source change and runs LAST.
 
-~17,295,386 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
+~17,281,580 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
 
 | column | type | description |
 |---|---|---|
@@ -2150,7 +2157,7 @@ Novi ML P50 forecast tail (raw_novi.ForecastWellMonths, IsForecasted=TRUE, ~17M 
 
 Actuals well-months: curated.production INNER JOIN curated.wells, adding BOE (oil + gas/6) and per-1,000-ft normalized rates plus cohort keys. Grain well-month; key (api10, prod_year, prod_month); MoP filtered 1-600. Refreshed nightly by etl.refresh after wells and production.
 
-~5,261,096 rows | nightly (etl.refresh, 10/16) | reads: `curated.production`, `curated.wells` | consumers: anduin type-curve fitting
+~5,366,057 rows | nightly (etl.refresh, 10/16) | reads: `curated.production`, `curated.wells` | consumers: anduin type-curve fitting
 
 | column | type | description |
 |---|---|---|
@@ -2216,7 +2223,7 @@ Every Novi stick (PUD = BASE_CASE and RES = EMERGING; D117, sql/68 supersedes sq
 
 Pre-aggregated type-curve cohorts over production_normalized: one row per (state_code, county_code, formation, completion_vintage_bucket, months_on_production), MoP 1-240. SPE percentile orientation (P10 = HIGH case, P90 = LOW; flipped 2026-07-10). Nightly etl.refresh.
 
-~188,506 rows | nightly (etl.refresh, 11/16) | reads: `curated.production_normalized` | consumers: legacy delaware_basin_eval
+~189,098 rows | nightly (etl.refresh, 11/16) | reads: `curated.production_normalized` | consumers: legacy delaware_basin_eval
 
 | column | type | description |
 |---|---|---|
@@ -2248,7 +2255,7 @@ Pre-aggregated type-curve cohorts over production_normalized: one row per (state
 
 Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels: insufficient (<6 usable months) / measured (prop_share>=0.9 OR cv>=0.15) / calculated (prop_share<=0.1 AND cv<0.05) / indeterminate. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.
 
-~66,098 rows | nightly (etl.refresh, 9/16) | reads: `curated.production` | consumers: anduin water-stream provenance badge/filter (planned)
+~66,180 rows | nightly (etl.refresh, 9/16) | reads: `curated.production` | consumers: anduin water-stream provenance badge/filter (planned)
 
 | column | type | description |
 |---|---|---|
@@ -2265,7 +2272,7 @@ Per-well water-stream provenance: measured vs vendor-calculated water, one row p
 
 One row per surveyed well (api10, Permian-wide): the lateral's TVD path from raw_novi.DirectionalSurveys — heel / mid / toe TVD, station TVD p10/p50/p90 and range, KB elevation, and the station path as a LINESTRING Z (lon, lat, TVD ft). Lateral span = perforation top -> bottom when Novi ships both (lateral_basis perfs), else landing point -> bottom hole (lp_bhl). Source-faithful: planned surveys (wells_enriched.directional_survey_is_planned) carry the PLAN and stay rule-15 suspect — join the flag downstream. Nightly, gated on DirectionalSurveys loads. sql/64.
 
-~72,624 rows | nightly (etl.refresh, 3/16) — refresh gated on source change | reads: `raw_novi.DirectionalSurveys` | consumers: BOX tops-vs-tag QC (box/tops_qc.py): station-level grid sampling, KB datum check
+~72,647 rows | nightly (etl.refresh, 3/16) — refresh gated on source change | reads: `raw_novi.DirectionalSurveys` | consumers: BOX tops-vs-tag QC (box/tops_qc.py): station-level grid sampling, KB datum check
 
 | column | type | description |
 |---|---|---|
@@ -2306,7 +2313,7 @@ One row per surveyed well (api10, Permian-wide): the lateral's TVD path from raw
 
 One row per wellbore, keyed api10 (unique). Novi Wells + WellDetails + WellSpacing LEFT JOINed to the latest Enverus completion event via LEFT(api14, 10) = api10; per-column source precedence is Novi preferred, Enverus fallback unless noted. Permian-wide (~90k rows). Refreshed nightly by etl.refresh / curated.refresh_all() after the vendor loads.
 
-~96,115 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
+~96,102 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
 
 | column | type | description |
 |---|---|---|
