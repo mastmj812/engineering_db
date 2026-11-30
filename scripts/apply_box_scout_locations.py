@@ -115,6 +115,9 @@ def checks(src: str) -> list[tuple[str, str]]:
          (f"SELECT count(*) FILTER (WHERE abs(v.oil_eur_bbl / NULLIF(v.oil_eur_bbl_per_ft, 0) - v.lateral_ft) > 1), "
           f"count(*) FROM {src} v")),
         ("tier tally", f"SELECT v.basin, v.box_tier, count(*) FROM {src} v GROUP BY 1, 2 ORDER BY 1, 2"),
+        ("v5 econ columns filled, of priced rows (informational)",
+         (f"SELECT count(v.pv0_mm), count(v.pv15_mm), count(v.pv25_mm), count(v.pv30_mm), count(v.roi), "
+          f"count(v.payback_months), count(v.breakeven_reason), count(v.pv10_mm) FROM {src} v")),
         ("irr blank (informational)", f"SELECT count(*) FILTER (WHERE v.irr_pct IS NULL) FROM {src} v"),
         ("tvd_ft blank / permit-round (multiple of 100) / min / max (informational)",
          (f"SELECT count(*) FILTER (WHERE v.tvd_ft IS NULL), count(*) FILTER (WHERE v.tvd_ft::numeric % 100 = 0), "

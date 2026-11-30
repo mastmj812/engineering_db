@@ -23,7 +23,8 @@ COLUMNS = [
     "stick_id", "location_name", "basin", "bench", "pad_name", "geom", "lateral_ft", "tvd_ft",
     "box_tier", "oil_eur_bbl", "oil_eur_bbl_per_ft", "gas_eur_mcf", "gas_eur_mcf_per_ft",
     "water_eur_bbl", "water_eur_bbl_per_ft",
-    "pv10_mm", "pv20_mm", "irr_pct", "breakeven_wti_pv20", "capex_mm",
+    "pv0_mm", "pv10_mm", "pv15_mm", "pv20_mm", "pv25_mm", "pv30_mm",
+    "irr_pct", "roi", "payback_months", "breakeven_wti_pv20", "breakeven_reason", "capex_mm",
     "econ_deck", "box_run_id", "econ_pushed_at",
 ]
 
@@ -120,7 +121,8 @@ def test_checks_cover_identity_and_tieout():
     labels = [label for label, _ in app.checks("v_src")]
     for need in ("rows", "expected rows (record-run forecast locations, not realized)", "blank oil EUR (must be 0)",
                  "priced rows (PV10 present) / expected priced (own record run's default deck)",
-                 "econ columns half-filled (deck or push time without PV10, must be 0)", "deck labels", "oil EUR view vs box (MMbbl)"):
+                 "econ columns half-filled (deck or push time without PV10, must be 0)", "deck labels", "oil EUR view vs box (MMbbl)",
+                 "v5 econ columns filled, of priced rows (informational)"):
         assert need in labels
     # the independent expected-row queries must not be correlated per row (it timed out once)
     assert "WHERE run_id = bp.run_id" not in app._population()
