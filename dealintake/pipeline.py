@@ -41,6 +41,7 @@ from shapely.ops import unary_union
 from dealintake import benches as benchmod
 from dealintake import (
     cohort_qc,
+    faults,
     proximity,
     spacing,
     split_test,
@@ -1277,6 +1278,15 @@ def evaluate(
                                 "near_miss_ratio": float(prox_cfg["near_miss_ratio"]), "provisional": True}
     # SWD context from C4 (Michael 2026-10-13): injectors near our sticks and near
     # the cohort, reported beside the standoff table. Unavailable = say so, go on.
+    # Fault context (config v19, Michael 2026-12-01, Snare): mapped fault traces against our sticks
+    # and the cohort — crosses / near / clear, beside performance. Reported, never selected on.
+    fcfg = {**faults.DEFAULTS, **(cfg.raw.get("faults") or {})}
+    flayers, fproblems = faults.load(fcfg)
+    res["faults"] = {"available": bool(flayers), "near_ft": float(fcfg["near_ft"]), "problems": fproblems,
+                     "layers": [{"key": ly.key, "label": ly.label, "note": ly.note, "n_traces": len(ly.traces)}
+                                for ly in flayers]}
+    for fp in fproblems:
+        res["flags"].append(f"fault layer unavailable — {fp}: no fault context from it in this dossier")
     scfg = cfg.raw.get("swd") or {}
     with wh.connect() as conn, swd.maybe_connect() as sconn:
         if sconn is None:
@@ -1469,6 +1479,7 @@ def evaluate(
                     float(PARENT_GATE_FT), float(cfg["codev"]["scenario_band_ft"]),
                     float(cfg["codev"].get("same_landing_ft", 0.0)))
                 UB["swd"] = swd.unit_context(sconn, geom, UB["locations"], tvd_u, scfg) if sconn else None
+                UB["faults"] = faults.unit_context(flayers, geom, UB["locations"], fcfg)
                 c3 = [r.get("pdp_count_3mi") for r in sup if r.get("pdp_count_3mi") is not None]
                 UB["gate3"] = {
                     "n_locations": len(sup),
@@ -1750,8 +1761,11 @@ def evaluate(
                 G["standoff"] = {"cohort": cohort_standoff(sel.selected),
                                  "units": {u: B["units"][u].get("standoff") for u in g["units"]}}
                 G["flags"] += standoff_flags(G["standoff"]["units"], G["standoff"]["cohort"])
+                cohort_wkt = wh.wellsticks(conn, [c["api10"] for c in sel.selected]) if (sconn or flayers) else {}
+                if flayers:
+                    G["faults"] = faults.cohort_context(flayers, sel.selected, cohort_wkt, fcfg)
+                    G["flags"] += faults.flags(G["faults"], {u: B["units"][u].get("faults") for u in g["units"]}, fcfg)
                 if sconn:
-                    cohort_wkt = wh.wellsticks(conn, [c["api10"] for c in sel.selected])
                     cover = swd.bounds_for(sel.selected, cohort_wkt, [units[u] for u in g["units"]])
                     inj = swd.fetch_injectors(sconn, cover, float(scfg.get("radius_mi", swd.DEFAULTS["radius_mi"])) + 0.5) if cover else []
                     G["swd"] = swd.cohort_context(sel.selected, cohort_wkt, inj, scfg)
