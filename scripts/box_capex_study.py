@@ -34,7 +34,7 @@ import pandas as pd
 
 from etl.db import get_connection
 
-FACILITIES_USD = 750_000.0          # flat, per well (Michael 2026-12-01)
+FACILITIES_USD = 1_000_000.0        # flat, per well: Steven's figure as reported to Michael (2026-12-01), to be confirmed with Steven
 UTURN_ADDER_USD = 300_000.0         # placeholder per U-turn well, on drilling, both basins, not scaled by k_basin (Michael 2026-12-01)
 FIXED_AT_10K = 3.0e6                # fixed D&C $ at 10,000 ft TVD; public sensitivities imply $1.3-3.9 MM
 FIXED_RANGE = (1.3e6, 3.9e6)
@@ -43,7 +43,7 @@ VIRIDIS = ("#440154", "#46327e", "#365c8d", "#277f8e", "#1fa187", "#4ac16d", "#a
 MEASURES = {  # key: (label, unit, class breaks) - one fixed scale per measure across both basins
     "dc_mm": ("D&C", "$MM", (5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 9.0)),
     "dc_ft": ("D&C per completed ft", "$/ft", (550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0)),
-    "dcf_ft": ("DC&F per completed ft", "$/ft", (600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0)),
+    "dcf_ft": ("DC&F per completed ft", "$/ft", (650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0)),
     # model minus Steven as % of Steven; both shown because it is not known whether Steven's capex includes facilities
     "dc_vs_steven": ("Model D&C vs Steven", "%", (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)),
     "dcf_vs_steven": ("Model DC&F vs Steven", "%", (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)),
@@ -448,9 +448,9 @@ This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 | Drilling, per ft of drilled lateral | ${p['d2']:,.0f}/ft | ${k * p['d2']:,.0f}/ft | level from operator $/ft; D share from AFEs |
 | Completion, per ft of completed lateral | ${p['c1']:,.0f}/ft | ${k * p['c1']:,.0f}/ft | level from operator $/ft; C share from AFEs |
 | Drilling, U-turn adder per well | ${UTURN_ADDER_USD / 1e6:.2f} MM | ${UTURN_ADDER_USD / 1e6:.2f} MM | PLACEHOLDER (your call, 2026-12-01); no U-turn cost data |
-| Facilities | $0.75 MM flat | $0.75 MM flat | your input |
+| Facilities | ${FACILITIES_USD / 1e6:.2f} MM flat | ${FACILITIES_USD / 1e6:.2f} MM flat | Steven's flat figure as reported to you; to confirm with him |
 
-`D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + 0.75`.
+`D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + {FACILITIES_USD / 1e6:.2f}`.
 The Midland column is the Delaware column times {k:.3f} (one basin factor on all of D&C); the U-turn adder is not scaled.
 A U-turn pays for its turn arc as drilled footage (not completed footage) plus the adder.
 
@@ -478,7 +478,8 @@ All medians. Steven's column is his `capex_mm` on the default deck over the stic
 |---|---|---|---|---|---|---|
 {sv_tbl}
 
-I do not know whether Steven's capex includes facilities. Both comparisons are shown for that reason.
+Steven's capex is understood to be D&C plus a flat $1.0 MM of facilities (as reported to Michael 2026-12-01; not yet confirmed
+with Steven). If so, DC&F vs Steven is the like-for-like column and D&C vs Steven understates this model.
 His number moves with bench name and lateral; this one moves with TVD and lateral. The bench table shows where they part.
 
 ## Benchmark against Novi Intelligence (comparison only)
@@ -497,8 +498,8 @@ Novi's D&C read back as a straight line in lateral and TVD (a description of the
 |---|---|---|---|---|---|---|---|
 {novi_read}
 
-The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is about twice the
-$0.75 MM flat facilities and grows with lateral.
+The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is above the
+${FACILITIES_USD / 1e6:.2f} MM flat facilities and grows with lateral.
 
 ### All three on the BOX sticks
 
@@ -546,7 +547,7 @@ on Delaware D&C $/ft:
 
 **Drilling vs completion split.** Drilling is {p['d_share']:.0%} of D&C in the AFEs with a clean split (by operator: {p['d_share_by_operator']}).
 
-**Facilities.** $0.75 MM is below every AFE that lists facilities separately ($MM per well):
+**Facilities.** ${FACILITIES_USD / 1e6:.2f} MM flat, against the AFEs that list facilities separately ($MM per well):
 
 | Operator | Facilities | Tubing / lift / flowback | Both |
 |---|---|---|---|
