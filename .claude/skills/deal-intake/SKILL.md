@@ -438,7 +438,11 @@ Exclusions read `standoff<400`, `no_standoff_ref`, `permit_tvd` (a candidate at 
 round-100 TVD). The pool flags count the wells per tag, give the standoff range,
 and name the wells within 25 ft under the threshold (one pad can straddle it —
 TVD is a lateral median). The water cohort keeps the bench tag (BOX's rule;
-flagged). The buildup table carries each well's TVD and standoff. Set the
+flagged). `admit_standalone: [api10, ...]` (Michael 2026-12-01, Snare) keeps the
+NAMED wells despite the `spacing_standalone` exclusion — for a planned stick that
+is itself unbounded in its bench (one WCB_2 well; Longfellow 802H, the first well
+at that depth, read 2,800 ft). Every other exclusion still applies; the pool flag
+and the decision log name the wells. The buildup table carries each well's TVD and standoff. Set the
 planned bench's own `tvd_ft` to match (Eggs Tyrone: 11,150 ft ≈ 440 ft under
 the WCA). Excluded WITH REASONS (a well can carry several): first production
 before `first_prod_after`; lateral outside the pool band — shortest planned

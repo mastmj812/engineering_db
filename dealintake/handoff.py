@@ -258,6 +258,8 @@ def pool_rule_text(rule: dict[str, Any]) -> str:
                      "median TVD")
     if rule.get("scenario_classes"):
         parts.append(f"dev_scenario class {' / '.join(rule['scenario_classes'])} only")
+    if rule.get("admit_standalone"):
+        parts.append(f"standalone well(s) admitted: {', '.join(rule['admit_standalone'])}")
     return "; ".join(parts)
 
 

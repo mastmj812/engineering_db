@@ -1318,7 +1318,9 @@ def evaluate(
                                  + (f" >= {prule['min_standoff_ft']:,.0f} ft below the local {'/'.join(prule['below'])}"
                                     if p_standoff else "")
                                  + (f"; dev_scenario class {' / '.join(prule['scenario_classes'])} only"
-                                    if prule.get("scenario_classes") else "")),
+                                    if prule.get("scenario_classes") else "")
+                                 + (f"; standalone well(s) admitted: {', '.join(prule['admit_standalone'])}"
+                                    if prule.get("admit_standalone") else "")),
                     "by": f"reviewer ({unit_benches.FILENAME} pools:)",
                 })
             cands0 = wh.candidates(conn, union, bench, RADIUS_STEPS_MI[0], tags=p_tags, standoff=p_standoff)
@@ -1538,7 +1540,10 @@ def evaluate(
                        f"; >= {prule['min_standoff_ft']:,.0f} ft below the local {'/'.join(prule['below'])} median"
                        if p_standoff else "")
                     + (f"; dev_scenario class {' / '.join(prule['scenario_classes'])} only (REVIEWER SELECTION — "
-                       "the default cohort is tier-blind)" if prule.get("scenario_classes") else ""))
+                       "the default cohort is tier-blind)" if prule.get("scenario_classes") else "")
+                    + (f"; standalone well(s) admitted by the reviewer: "
+                       f"{', '.join(a for a in prule['admit_standalone'] if any(c['api10'] == a for c in eligible)) or 'none in the pool'}"
+                       f" (of {', '.join(prule['admit_standalone'])})" if prule.get("admit_standalone") else ""))
                 if p_standoff:
                     lim = float(prule["min_standoff_ft"])
                     near = [c for c in excluded if c["exclusion"] == f"standoff<{lim:.0f}"

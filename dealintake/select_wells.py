@@ -143,7 +143,12 @@ def exclusion_reasons(
     if (c.get("months_produced") or 0) < int(tc["min_months_data"]):
         reasons.append(f"months<{tc['min_months_data']}")
     sc = spacing_class(c.get("lateral_closer_xy_ft"), planned_spacing_ft, cfg)
-    if sc != "representative":
+    # Reviewer pool rule `admit_standalone` (Michael 2026-12-01, Snare): named wells stay in
+    # despite the standalone class — the planned stick is itself unbounded in its bench.
+    admitted = sc == "standalone" and str(c.get("api10")) in ((pool_rule or {}).get("admit_standalone") or ())
+    if admitted:
+        c["admitted_standalone"] = True
+    elif sc != "representative":
         reasons.append(f"spacing_{sc}")
     if not c.get("codev_scorable", True):
         reasons.append("no_codev_context")
