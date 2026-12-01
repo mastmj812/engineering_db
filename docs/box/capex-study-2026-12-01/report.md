@@ -1,6 +1,6 @@
 # BOX D&C capex: first pass from public data
 
-Built 2026-12-01T15:30-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
+Built 2026-12-01T17:08-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
 This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 
 ## The equation (per well, 2026 cost level)
@@ -12,9 +12,9 @@ This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 | Drilling, per ft of drilled lateral | $69/ft | $60/ft | level from operator $/ft; D share from AFEs |
 | Completion, per ft of completed lateral | $383/ft | $329/ft | level from operator $/ft; C share from AFEs |
 | Drilling, U-turn adder per well | $0.30 MM | $0.30 MM | PLACEHOLDER (your call, 2026-12-01); no U-turn cost data |
-| Facilities | $0.75 MM flat | $0.75 MM flat | your input |
+| Facilities | $1.00 MM flat | $1.00 MM flat | Steven's flat figure as reported to you; to confirm with him |
 
-`D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + 0.75`.
+`D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + 1.00`.
 The Midland column is the Delaware column times 0.857 (one basin factor on all of D&C); the U-turn adder is not scaled.
 A U-turn pays for its turn arc as drilled footage (not completed footage) plus the adder.
 
@@ -28,34 +28,34 @@ P10 / P50 / P90 here are the 10th / 50th / 90th percentile (P10 low), not SPE.
 
 | Basin | Sticks | D&C $MM | D&C $/completed ft | DC&F $/completed ft | Flagged |
 |---|---|---|---|---|---|
-| delaware | 45,711 | 6.40 / 7.44 / 8.88 | 690 / 788 / 912 | 752 / 865 / 1,010 | 42% |
-| midland | 32,971 | 5.11 / 6.12 / 8.10 | 543 / 626 / 728 | 593 / 702 / 826 | 44% |
+| delaware | 45,711 | 6.40 / 7.44 / 8.88 | 690 / 788 / 912 | 773 / 890 / 1,043 | 42% |
+| midland | 32,971 | 5.11 / 6.12 / 8.10 | 543 / 626 / 728 | 610 / 727 / 859 | 44% |
 
 | Basin | Bench | Sticks | Median TVD ft | Median D&C $MM | D&C $/ft | DC&F $/ft | Steven $/ft | D&C vs Steven | DC&F vs Steven |
 |---|---|---|---|---|---|---|---|---|---|
-| delaware | AVA_0 | 477 | 9,106 | 6.95 | 813 | 916 | 887 | -8% | +3% |
-| delaware | AVA_1 | 1,059 | 9,315 | 7.25 | 745 | 821 | 812 | -8% | +1% |
-| delaware | AVA_2 | 1,134 | 9,698 | 7.33 | 753 | 829 | 812 | -7% | +2% |
-| delaware | BS1_S | 5,177 | 9,532 | 7.21 | 757 | 833 | 783 | -3% | +6% |
-| delaware | BS2_C | 2,669 | 10,135 | 7.40 | 768 | 844 | 783 | -2% | +8% |
-| delaware | BS2_S | 3,905 | 9,985 | 7.18 | 774 | 850 | 782 | -1% | +9% |
-| delaware | BS3_C | 6,663 | 10,445 | 7.47 | 781 | 857 | 793 | -1% | +8% |
-| delaware | BS3_S | 4,625 | 10,473 | 7.41 | 789 | 865 | 793 | -1% | +9% |
-| delaware | WCA_1 | 3,464 | 10,579 | 7.45 | 796 | 872 | 862 | -8% | +1% |
-| delaware | WCA_2 | 3,183 | 10,658 | 7.48 | 801 | 877 | 862 | -7% | +2% |
-| delaware | WCB_1 | 4,598 | 11,188 | 7.65 | 810 | 886 | 883 | -8% | +0% |
-| delaware | WCB_2 | 5,138 | 11,790 | 7.72 | 820 | 896 | 883 | -7% | +1% |
-| delaware | WCC | 2,647 | 10,847 | 7.58 | 787 | 863 | 809 | -3% | +7% |
-| delaware | WCXY | 972 | 11,167 | 7.62 | 803 | 879 | 818 | -2% | +7% |
-| midland | DEAN | 2,399 | 9,039 | 6.20 | 630 | 706 | 672 | -6% | +5% |
-| midland | JM | 3,293 | 8,398 | 6.06 | 618 | 694 | 645 | -4% | +8% |
-| midland | LSSH | 5,458 | 8,303 | 6.06 | 614 | 690 | 652 | -6% | +6% |
-| midland | MS | 4,089 | 8,051 | 5.99 | 610 | 686 | 640 | -5% | +7% |
-| midland | WCA_1 | 5,142 | 8,329 | 6.02 | 623 | 699 | 668 | -7% | +5% |
-| midland | WCB_1 | 4,459 | 8,679 | 6.09 | 634 | 712 | 677 | -6% | +5% |
-| midland | WCB_2 | 1,972 | 8,690 | 6.08 | 629 | 705 | 688 | -9% | +3% |
-| midland | WCC | 978 | 9,344 | 6.26 | 636 | 712 | 719 | -12% | -1% |
-| midland | WCD | 5,181 | 10,238 | 6.45 | 654 | 730 | 782 | -16% | -7% |
+| delaware | AVA_0 | 477 | 9,106 | 6.95 | 813 | 951 | 887 | -8% | +7% |
+| delaware | AVA_1 | 1,059 | 9,315 | 7.25 | 745 | 846 | 812 | -8% | +4% |
+| delaware | AVA_2 | 1,134 | 9,698 | 7.33 | 753 | 854 | 812 | -7% | +5% |
+| delaware | BS1_S | 5,177 | 9,532 | 7.21 | 757 | 858 | 783 | -3% | +10% |
+| delaware | BS2_C | 2,669 | 10,135 | 7.40 | 768 | 869 | 783 | -2% | +11% |
+| delaware | BS2_S | 3,905 | 9,985 | 7.18 | 774 | 876 | 782 | -1% | +12% |
+| delaware | BS3_C | 6,663 | 10,445 | 7.47 | 781 | 883 | 793 | -1% | +11% |
+| delaware | BS3_S | 4,625 | 10,473 | 7.41 | 789 | 891 | 793 | -1% | +12% |
+| delaware | WCA_1 | 3,464 | 10,579 | 7.45 | 796 | 897 | 862 | -8% | +4% |
+| delaware | WCA_2 | 3,183 | 10,658 | 7.48 | 801 | 902 | 862 | -7% | +5% |
+| delaware | WCB_1 | 4,598 | 11,188 | 7.65 | 810 | 911 | 883 | -8% | +3% |
+| delaware | WCB_2 | 5,138 | 11,790 | 7.72 | 820 | 921 | 883 | -7% | +4% |
+| delaware | WCC | 2,647 | 10,847 | 7.58 | 787 | 888 | 809 | -3% | +10% |
+| delaware | WCXY | 972 | 11,167 | 7.62 | 803 | 904 | 818 | -2% | +11% |
+| midland | DEAN | 2,399 | 9,039 | 6.20 | 630 | 731 | 672 | -6% | +9% |
+| midland | JM | 3,293 | 8,398 | 6.06 | 618 | 719 | 645 | -4% | +11% |
+| midland | LSSH | 5,458 | 8,303 | 6.06 | 614 | 716 | 652 | -6% | +10% |
+| midland | MS | 4,089 | 8,051 | 5.99 | 610 | 712 | 640 | -5% | +11% |
+| midland | WCA_1 | 5,142 | 8,329 | 6.02 | 623 | 725 | 668 | -7% | +8% |
+| midland | WCB_1 | 4,459 | 8,679 | 6.09 | 634 | 738 | 677 | -6% | +9% |
+| midland | WCB_2 | 1,972 | 8,690 | 6.08 | 629 | 730 | 688 | -9% | +6% |
+| midland | WCC | 978 | 9,344 | 6.26 | 636 | 737 | 719 | -12% | +2% |
+| midland | WCD | 5,181 | 10,238 | 6.45 | 654 | 755 | 782 | -16% | -3% |
 
 All medians. Steven's column is his `capex_mm` on the default deck over the sticks he has priced.
 
@@ -63,10 +63,11 @@ All medians. Steven's column is his `capex_mm` on the default deck over the stic
 
 | Basin | Priced sticks | Steven median $/ft | This model D&C median $/ft | D&C vs Steven (median per stick) | DC&F vs Steven | Correlation of $MM |
 |---|---|---|---|---|---|---|
-| delaware | 40,627 | 876 | 790 | -6.9% | +2.8% | 0.96 |
-| midland | 24,696 | 677 | 625 | -9.9% | +1.6% | 0.96 |
+| delaware | 40,627 | 876 | 790 | -6.9% | +6.1% | 0.96 |
+| midland | 24,696 | 677 | 625 | -9.9% | +5.5% | 0.96 |
 
-I do not know whether Steven's capex includes facilities. Both comparisons are shown for that reason.
+Steven's capex is understood to be D&C plus a flat $1.0 MM of facilities (as reported to Michael 2026-12-01; not yet confirmed
+with Steven). If so, DC&F vs Steven is the like-for-like column and D&C vs Steven understates this model.
 His number moves with bench name and lateral; this one moves with TVD and lateral. The bench table shows where they part.
 
 ## Benchmark against Novi Intelligence (comparison only)
@@ -87,8 +88,8 @@ Novi's D&C read back as a straight line in lateral and TVD (a description of the
 | delaware | $0.45 MM | $573 | $231 | 0.94 | $0.67 MM | $453 | $233 |
 | midland | $0.85 MM | $472 | $170 | 0.92 | $0.57 MM | $388 | $200 |
 
-The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is about twice the
-$0.75 MM flat facilities and grows with lateral.
+The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is above the
+$1.00 MM flat facilities and grows with lateral.
 
 ### All three on the BOX sticks
 
@@ -189,7 +190,7 @@ on Delaware D&C $/ft:
 
 **Drilling vs completion split.** Drilling is 48% of D&C in the AFEs with a clean split (by operator: {'EOG': 0.445, 'MRC (Matador)': 0.521, 'Marathon': 0.529, 'PBEX': 0.396, 'Tumbler': 0.51}).
 
-**Facilities.** $0.75 MM is below every AFE that lists facilities separately ($MM per well):
+**Facilities.** $1.00 MM flat, against the AFEs that list facilities separately ($MM per well):
 
 | Operator | Facilities | Tubing / lift / flowback | Both |
 |---|---|---|---|
@@ -215,7 +216,7 @@ AFE D&C against the Delaware equation at each AFE's own lateral and TVD (pooling
 | PBEX | 2 | 15,400 | 8,080-9,050 | 651 | +4% |
 | Tumbler | 7 | 12,500 | 9,505-13,110 | 840 | +16% |
 
-- Long laterals: the model gives DC&F $803/ft at 11,000 ft and $636/ft at 21,000 ft (Delaware, median TVD), a drop of 21%.
+- Long laterals: the model gives DC&F $826/ft at 11,000 ft and $648/ft at 21,000 ft (Delaware, median TVD), a drop of 22%.
   Devon's 2027 outlook (analyst reading, all-in) is $765 falling to $630 for four-mile wells, a drop of 18 %.
 - Midland deep zone: the model's drilling cost for a 12,000 ft Wolfcamp D lateral at 10,200 ft TVD is $277/ft of lateral.
   Diamondback's 2026 drilling-only budget for Wolfcamp D is $350 to $360/ft. The model is low for deep Midland zones.
