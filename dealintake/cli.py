@@ -184,6 +184,22 @@ def _handoff(run_dir: Path, a: argparse.Namespace, cfg: cfgmod.Config) -> int:
     for b in P["blocked"]:
         print(f"BLOCKED: {b}")
     if not a.apply:
+        # Dry run: say which anduin deal --apply would write to (read-only; never fatal).
+        try:
+            an = Anduin()
+            hit = handoff.find_deal(an.deals(), deal, codename, an.blueox_config)
+            if hit is None:
+                print(f"anduin: no deal matches {deal!r} / codename {codename!r} - --apply creates it")
+            else:
+                zones = [z.get("zone_name") for z in ((an.blueox_config(hit["id"]) or {}).get("config") or {}).get("zones") or []]
+                print(f"anduin: --apply writes to the EXISTING deal {hit['name']!r} (created {str(hit.get('created_at') or '')[:10]}, "
+                      f"{len(an.deal(hit['id']).get('curves') or [])} curves"
+                      + (f"; Blue Ox zones {', '.join(map(str, zones))} - --apply refuses to re-point them without --replace" if zones else "")
+                      + ")")
+        except handoff.HandoffRefused as e:
+            print(f"anduin: {e}")
+        except Exception as e:  # noqa: BLE001 - the dry run must work without anduin
+            print(f"anduin: deal not checked ({type(e).__name__}: {str(e)[:120]})")
         print(f"wrote {handoff_html.render(run_dir)} - review it, then:  .\\di handoff {a.run or run_dir} --apply")
         return 0 if P["status"] == "READY" else 3
     try:

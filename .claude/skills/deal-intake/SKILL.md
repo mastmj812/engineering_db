@@ -706,10 +706,17 @@ writes nothing. `--apply` writes, in order:
 2. **anduin type curves** — name = the dossier's compass name, members = the
    dossier cohort, peak_ramp, per lateral ft, Arps on every stream; the saved
    oil EUR is reported against the dossier preview.
-3. **anduin deal** (created if missing) + the curves assigned to it.
+3. **anduin deal** + the curves assigned to it. The deal is matched by name, then by the
+   same name or codename ignoring case and spacing, then by a saved Blue Ox config carrying
+   this codename; it is created only when nothing matches, and two candidates are refused
+   (Snare 2026-12-01: the reviewer's deal was `snare`, the handoff asked for `Snare` and
+   created a second deal on the same codename). The dry run prints which deal `--apply`
+   would write to.
 4. **Blue Ox config** — one zone per curve (PUD; UPSIDE when every unit has
    `role: upside`), scope = that curve's units, tab order shallow -> deep;
-   codename from the run; existing levels / months / prepared_by kept. The
+   codename from the run; existing levels / months / prepared_by kept. A deal that already has zones this
+   handoff never wrote (the reviewer's own drop config) is NOT re-pointed: the curves are
+   saved beside his and the apply stops, `--replace` to overwrite. The
    PUT pins the narvi scenarios, so the drop skill starts with nothing stale.
 
 `handoff_state.json` records what the handoff wrote. A re-run skips

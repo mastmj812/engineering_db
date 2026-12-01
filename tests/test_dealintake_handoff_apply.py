@@ -242,3 +242,49 @@ def test_a_naming_change_never_renames_a_handed_off_deal(tmp_path):
     with pytest.raises(handoff.HandoffRefused, match="names are final"):
         handoff.apply(P, tmp_path, store, an, contextlib.nullcontext, saved_fn=store.saved)
     assert len(an.curves) == 1
+
+
+def _deal(i, name, created="2026-10-13"):
+    return {"id": i, "name": name, "created_at": created}
+
+
+def test_find_deal_matches_ignoring_case_spacing_and_by_codename():
+    # Snare 2026-12-01: the reviewer's deal was `snare`; the handoff asked for `Snare` and created a second deal
+    deals = [_deal("a", "snare"), _deal("b", "Rally Caps"), _deal("c", "VaULt 2.0")]
+    assert handoff.find_deal(deals, "Snare", "snare")["id"] == "a"
+    assert handoff.find_deal(deals, "RALLY CAPS", "rallycaps")["id"] == "b"
+    assert handoff.find_deal(deals, "Rally Caps", "rallycaps")["id"] == "b"          # exact wins
+    assert handoff.find_deal(deals, "Starlight", "starlight") is None
+    # the anduin name differs from the Deal Folder name: the saved Blue Ox codename decides
+    cfgs = {"c": {"config": {"codename": "vault"}}}
+    assert handoff.find_deal(deals, "Vault", "vault", lambda d: cfgs.get(d))["id"] == "c"
+    assert handoff.find_deal(deals, "Vault", "vault") is None
+
+
+def test_find_deal_refuses_two_candidates():
+    deals = [_deal("a", "snare"), _deal("b", "SNARE", "2026-12-01")]
+    with pytest.raises(handoff.HandoffRefused, match="one deal per codename"):
+        handoff.find_deal(deals, "Snare", "snare")
+    assert handoff.find_deal(deals, "snare", "snare")["id"] == "a"                   # an exact name is unambiguous
+
+
+def test_apply_reuses_a_deal_that_differs_only_by_case(tmp_path):
+    store, an = Store(), FakeAnduin()
+    an.deals_ = [_deal("mine", "rally caps")]
+    out = _apply(tmp_path, store, an)
+    assert [d["id"] for d in an.deals_] == ["mine"] and an.curves["tc-1"]["deal_id"] == "mine"
+    assert any("EXISTING deal 'rally caps'" in n for n in out["notes"]) and out["deal"]["id"] == "mine"
+
+
+def test_apply_never_repoints_a_config_it_did_not_write(tmp_path):
+    store, an = Store(), FakeAnduin()
+    an.deals_ = [_deal("mine", "rally caps")]
+    his = {"codename": "rallycaps", "levels": ["P10", "P90"], "curve_months": 600, "prepared_by": "Mast",
+           "zones": [{"zone_name": "WCB_2_N", "type_curve_id": "his-v2"}], "narvi_selections": []}
+    an.config = copy.deepcopy(his)
+    with pytest.raises(handoff.HandoffRefused, match="did not write"):
+        _apply(tmp_path, store, an)
+    assert an.config == his and "config" not in an.calls               # zones still point at his curve
+    assert an.curves["tc-1"]["deal_id"] == "mine"                       # the screen curve is saved beside his
+    _apply(tmp_path, store, an, replace=True)
+    assert an.config["zones"][0]["type_curve_id"] == "tc-1" and an.config["levels"] == ["P10", "P90"]

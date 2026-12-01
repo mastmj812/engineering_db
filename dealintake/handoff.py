@@ -464,6 +464,40 @@ def _refuse_edited_narvi(P: dict[str, Any], state: dict[str, Any], live: dict[st
         raise HandoffRefused("; ".join(refused) + " — nothing written. Re-run with --replace to overwrite narvi.")
 
 
+def _norm_name(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+
+
+def find_deal(deals: list[dict[str, Any]], name: str, codename: str, config_of: Any = None) -> dict[str, Any] | None:
+    """The anduin deal this handoff writes to, or None (create one).
+
+    One anduin deal = one Blue Ox codename = one governing workbook, so the match must not
+    hinge on spelling (Snare 2026-12-01: the reviewer's deal was `snare`, the handoff asked
+    for `Snare`, found nothing and created a second deal on the same codename). Order:
+      1. the exact name;
+      2. the same name or the codename ignoring case, spaces and punctuation;
+      3. a deal whose saved Blue Ox config already carries this codename (`config_of`).
+    More than one candidate at a step is refused by name — the reviewer says which."""
+    def one(found: list[dict[str, Any]], how: str) -> dict[str, Any] | None:
+        if len(found) > 1:
+            raise HandoffRefused(
+                f"{len(found)} anduin deals match {name!r} / codename {codename!r} ({how}): "
+                + ", ".join(f"{d['name']!r} ({str(d.get('created_at') or '')[:10] or d['id']})" for d in found)
+                + " — one deal per codename; remove or rename the extra one, then re-run. Nothing written to anduin.")
+        return found[0] if found else None
+
+    exact = one([d for d in deals if d["name"] == name], "same name")
+    if exact:
+        return exact
+    keys = {_norm_name(name), _norm_name(codename)} - {""}
+    loose = one([d for d in deals if _norm_name(d["name"]) in keys], "same name ignoring case and spacing")
+    if loose or config_of is None:
+        return loose
+    return one([d for d in deals
+                if _norm_name(((config_of(d["id"]) or {}).get("config") or {}).get("codename")) == _norm_name(codename)
+                and _norm_name(codename)], "same Blue Ox codename")
+
+
 def last_drop_settings(anduin: Any, skip_deal_id: str) -> dict[str, Any]:
     """levels / curve_months / prepared_by from the newest OTHER deal with a Blue Ox
     config — the house convention (every 2026 drop: P10/P25/P75/P90, 600 months,
@@ -521,10 +555,13 @@ def apply(
                              "names are final once a drop ships; nothing written to anduin")
 
     # ---- anduin: deal ----------------------------------------------------------
-    deal = next((d for d in anduin.deals() if d["name"] == P["deal"]), None)
+    deal = find_deal(anduin.deals(), P["deal"], P["codename"], anduin.blueox_config)
     if deal is None:
         deal = anduin.create_deal(P["deal"], f"deal-intake handoff {P['run_dir']}")
         out["notes"].append(f"anduin deal {P['deal']} created")
+    elif deal["name"] != P["deal"]:
+        out["notes"].append(f"anduin deal {P['deal']!r} matched to the EXISTING deal {deal['name']!r} "
+                            "(same name ignoring case / same Blue Ox codename) — no second deal created")
     state["anduin"]["deal_id"] = deal["id"]
     on_deal = {c["name"]: c["id"] for c in (anduin.deal(deal["id"]).get("curves") or [])}
 
@@ -575,6 +612,15 @@ def apply(
     if cur and state["anduin"].get("config") and _hash(cur) != state["anduin"]["config"] and not replace:
         raise HandoffRefused("anduin Blue Ox config edited since the handoff — curves saved, config NOT "
                              "touched. Re-run with --replace to overwrite it.")
+    if cur and (cur.get("zones") or []) and not state["anduin"].get("config") and not replace:
+        # an existing deal with zones this handoff never wrote (the reviewer's own drop config):
+        # its zones point at HIS curves — never re-point them silently (Snare 2026-12-01)
+        _save_state(run_dir, state)
+        raise HandoffRefused(
+            f"anduin deal {deal['name']!r} already has a Blue Ox config this handoff did not write (zones "
+            + ", ".join(str(z.get("zone_name")) for z in cur["zones"])
+            + ") — curves saved on the deal, config NOT touched. Re-run with --replace to re-point its zones "
+            "at the handoff curves.")
     house = cur or last_drop_settings(anduin, deal["id"])
     cfg = {
         "codename": P["codename"],
