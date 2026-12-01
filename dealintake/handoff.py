@@ -35,7 +35,7 @@ from typing import Any
 
 from shapely.geometry import shape
 
-from dealintake.geo import LocalFrame, narvi_azimuth
+from dealintake.geo import LocalFrame, narvi_azimuth, narvi_setbacks
 from dealintake.select_wells import bench_code
 
 MATCH_TOL_FT = 50.0
@@ -146,6 +146,9 @@ def plan_unit(
              for b in order]
     # the reviewer's unit anchor (east / west lease line, center) — evaluate records it on every bench
     anchor = next((UB.get("anchor") for UB in ubs.values() if UB.get("anchor")), None)
+    # the reviewer's heel/toe setback (benches.yaml unit `end_setback_ft`) — evaluate records it on every bench
+    end_sb = next((UB.get("end_setback_ft") for UB in ubs.values() if UB.get("end_setback_ft") is not None), None)
+    sbk = narvi_setbacks(az_true, setback_ft, end_sb)
     base_sp = zones[0]["spacing_ft"] if zones else 0.0
     issues: list[str] = []
 
@@ -159,7 +162,7 @@ def plan_unit(
             zs = [z for z in zones if z["formation"] in call]
             got = _by_bench(narvi_legs(narvi.generate(geom, zs, setback_ft=setback_ft,
                                                       spacing_ft=zs[0]["spacing_ft"], azimuth_deg=az_grid,
-                                                      anchor=anchor)))
+                                                      anchor=anchor, **sbk)))
             for b in call:
                 hit, _, miss = match_legs(gen[b]["locations"], got.get(b, []), frame)
                 if miss or not hit:
@@ -172,13 +175,13 @@ def plan_unit(
             z["offset_ft"] = pins[z["formation"]]
 
     params = {"spacing_ft": base_sp, "setback_ft": setback_ft, "azimuth_deg": az_grid, "well_type": "single",
-              **({"anchor": anchor} if anchor else {})}
+              **({"anchor": anchor} if anchor else {}), **sbk}
     rows: list[dict[str, Any]] = []
     culled: list[str] = []
     if zones and not issues:
         save_legs = _by_bench(narvi_legs(narvi.generate(geom, zones, setback_ft=setback_ft, spacing_ft=base_sp,
                                                         anchor=anchor,
-                                                        azimuth_deg=az_grid)))
+                                                        azimuth_deg=az_grid, **sbk)))
         for b in order:
             targets = gen[b]["locations"]
             hit, extra, miss = match_legs(targets, save_legs.get(b, []), frame)

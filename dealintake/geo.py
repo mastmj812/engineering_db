@@ -375,3 +375,20 @@ def apply_row_rules(
             left = not left
         notes.append(f"{extra} outermost row(s) trimmed to n_wells {n_wells}")
     return kept, notes
+
+
+
+def narvi_setbacks(azimuth_deg: float, side_ft: float, end_ft: float | None) -> dict[str, float]:
+    """narvi /api/generate setback kwargs for a reviewer HEEL/TOE setback that differs from
+    the side setback (benches.yaml unit `end_setback_ft` — Michael 2026-12-01, Snare: 100 ft
+    at the lateral ends, 330 ft off the side lines). narvi has no heel/toe notion: it classes
+    each boundary edge by its outward normal (placement._edge_strip_window — an edge running
+    more E-W than N-S is "N/S-facing" and takes setback_ns_ft). The end lines of an N-S-ish
+    lateral run E-W-ish, so they are narvi's N/S edges; an E-W-ish lateral flips the two.
+    {} when no end setback is set (narvi's uniform buffer, as before)."""
+    if end_ft is None or abs(float(end_ft) - float(side_ft)) < 1e-6:
+        return {}
+    a = fold_azimuth(azimuth_deg)
+    if a < 45.0 or a > 135.0:
+        return {"setback_ns_ft": float(end_ft), "setback_ew_ft": float(side_ft)}
+    return {"setback_ns_ft": float(side_ft), "setback_ew_ft": float(end_ft)}

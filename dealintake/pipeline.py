@@ -63,6 +63,7 @@ from dealintake.geo import (
     long_axis_azimuth,
     mean_axial_azimuth,
     narvi_azimuth,
+    narvi_setbacks,
     planned_lateral,
     stick_azimuth,
     stick_legs,
@@ -204,7 +205,7 @@ def rule_counter(
 def winerack_legs(
     narvi: Narvi, unit: Any, azimuth_deg: float, zones: dict[str, tuple[float, float]], *, setback_ft: float,
     kept: Callable[[str, list[dict[str, Any]]], int] | None = None, row_anchor: str | None = None,
-    lead: str | None = None,
+    lead: str | None = None, setbacks: dict[str, float] | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, float]]:
     """Place a unit's staggered benches. zones = {bench: (tvd_ft, spacing_ft)}.
     Returns ({bench: legs}, {bench: narvi gunbarrel pin}) — pins are empty for a
@@ -229,7 +230,7 @@ def winerack_legs(
         if pin is not None:
             z["offset_ft"] = pin
         out = wells(narvi.generate(unit, [z], setback_ft=setback_ft, spacing_ft=zones[b][1], azimuth_deg=grid,
-                                   anchor=row_anchor))
+                                   anchor=row_anchor, **(setbacks or {})))
         return [x for x in out if bench_code(str(x.get("formation") or "")) == b]
 
     alone = {b: gen(b) for b in order}
@@ -257,7 +258,7 @@ def gunbarrel_preview(
     narvi: Narvi, *, setback_ft: float, cross_margin_ft: float = 1320.0, along_margin_ft: float = 2640.0,
     bench_opts: dict[str, dict[str, Any]] | None = None, min_leg_ft: float | None = None,
     prox: ProximityRule | None = None, spacing_by: dict[str, dict[str, Any]] | None = None,
-    anchor: str | None = None,
+    anchor: str | None = None, end_setback_ft: float | None = None,
 ) -> dict[str, Any]:
     """Cross-section data for the review page: existing producers and BOX
     sticks near the unit, plus one narvi preview row-set per seeded
@@ -330,7 +331,8 @@ def gunbarrel_preview(
         try:
             wr, _ = winerack_legs(narvi, unit, azimuth_deg, wr_zones, setback_ft=setback_ft,
                                   kept=rule_counter(unit, azimuth_deg, opts_all, min_leg_ft, prox, wr_zones),
-                                  row_anchor=anchor, lead=stagger_lead(opts_all))
+                                  row_anchor=anchor, lead=stagger_lead(opts_all),
+                                  setbacks=narvi_setbacks(azimuth_deg, setback_ft, end_setback_ft))
         except Exception as e:  # noqa: BLE001 — a preview failure must not kill propose
             wr = e
     for b, row in bench_seed.items():
@@ -379,7 +381,8 @@ def gunbarrel_preview(
             else:
                 lg = wells(narvi.generate(unit, [zone(b, tvd, sp, opts)],
                                           setback_ft=setback_ft, spacing_ft=sp, anchor=anchor,
-                                          azimuth_deg=narvi_azimuth(azimuth_deg, unit.centroid.x, unit.centroid.y)))
+                                          azimuth_deg=narvi_azimuth(azimuth_deg, unit.centroid.x, unit.centroid.y),
+                                          **narvi_setbacks(azimuth_deg, setback_ft, end_setback_ft)))
             rows = leg_rows(lg, project, prox, tvd, opts.get("pdp_proximity_ignore") or ())
         except Exception as e:  # noqa: BLE001 — a preview failure must not kill propose
             planned[b] = {"error": str(e)[:160]}
@@ -685,7 +688,8 @@ def propose(
                     _g2, _s, _pn, narvi, setback_ft=float(cfg["planned_lateral"]["setback_ft"]),
                     bench_opts=_rv["bench_opts"] if _rv is not None else None,
                     min_leg_ft=_rv["min_leg_ft"] if _rv is not None else None, prox=_px, spacing_by=_sb,
-                    anchor=_rv.get("anchor") if _rv is not None else None),
+                    anchor=_rv.get("anchor") if _rv is not None else None,
+                    end_setback_ft=_rv.get("end_setback_ft") if _rv is not None else None),
                 bench_seed, apply_to_seed=rv is None)
             gun["benches_source"] = unit_benches.FILENAME if rv is not None else "seed"
             out["units"].append({
@@ -1226,6 +1230,8 @@ def evaluate(
                          + "".join(f"; {b} " + ", ".join(f"{k} {v}" for k, v in o.items())
                                    for b, o in p.get("bench_opts", {}).items() if o)
                          + (f"; min leg {p['min_leg_ft']:,.0f} ft" if p.get("min_leg_ft") else "")
+                         + (f"; anchor {p['anchor']}" if p.get("anchor") else "")
+                         + (f"; heel/toe setback {p['end_setback_ft']:,.0f} ft" if p.get("end_setback_ft") is not None else "")
                          + (" (edited vs seed)" if p["edited"] else "")),
             "by": f"reviewer ({plan_source})",
         })
@@ -1355,6 +1361,7 @@ def evaluate(
                 UB: dict[str, Any] = {"gate2": g2, "tvd_ft": tvd_u, "tvd_source": tvd_src,
                                       "spacing_ft": sp_u, "spacing_source": sp_u_src,
                                       "anchor": plan[label].get("anchor"),
+                                      "end_setback_ft": plan[label].get("end_setback_ft"),
                                       "role": opts.get("role", "base"), "row_rules": []}
                 az_u = u["planned_lateral"]["azimuth_deg"]
                 if prox_cfg and label not in prox_memo:
@@ -1408,7 +1415,10 @@ def evaluate(
                             setback_ft=float(cfg["planned_lateral"]["setback_ft"]),
                             kept=rule_counter(geom, u["planned_lateral"]["azimuth_deg"],
                                               plan[label]["bench_opts"], plan[label]["min_leg_ft"], prox, zones),
-                            row_anchor=plan[label].get("anchor"), lead=stagger_lead(plan[label]["bench_opts"]))
+                            row_anchor=plan[label].get("anchor"), lead=stagger_lead(plan[label]["bench_opts"]),
+                            setbacks=narvi_setbacks(u["planned_lateral"]["azimuth_deg"],
+                                                    float(cfg["planned_lateral"]["setback_ft"]),
+                                                    plan[label].get("end_setback_ft")))
                     lg = winerack_memo[label][0].get(bench, [])
                     UB["winerack"] = True
                     if bench in winerack_memo[label][1]:
@@ -1420,6 +1430,8 @@ def evaluate(
                         setback_ft=float(cfg["planned_lateral"]["setback_ft"]), spacing_ft=sp_u,
                         azimuth_deg=narvi_azimuth(u["planned_lateral"]["azimuth_deg"], geom.centroid.x, geom.centroid.y),
                         anchor=plan[label].get("anchor"),
+                        **narvi_setbacks(u["planned_lateral"]["azimuth_deg"],
+                                         float(cfg["planned_lateral"]["setback_ft"]), plan[label].get("end_setback_ft")),
                     )
                     lg = wells(gen)
                     if opts.get("pin_offset_ft") is not None:
