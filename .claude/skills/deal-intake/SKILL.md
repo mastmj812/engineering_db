@@ -255,7 +255,13 @@ Writes `proposal.json`, `proposal.md`, `thresholds.snapshot.yaml`. Per unit:
   (where narvi hangs the rows — a LEASE-LINE anchor also runs the laterals
   parallel to that line, not the long axis; Michael 2026-10-22, RIP Harambe
   Boondoggle U-turns "anchor to east line", blob "centered" 3 wells =
-  `anchor: center` + `n_wells: 3`). Sides are compass
+  `anchor: center` + `n_wells: 3`). `end_setback_ft` (unit
+  level, Michael 2026-12-01, Snare) = the HEEL / TOE setback when it differs
+  from the 330-ft side setback (his narvi plans use 100 ft at the lateral
+  ends): propose, evaluate and the handoff's narvi save all generate with it
+  (`geo.narvi_setbacks` maps it onto narvi's N/S vs E/W edge setbacks by the
+  plan's azimuth). The chord estimate is not recomputed — correct
+  `planned_lateral_ft` beside it. Sides are compass
   words; the runner maps them onto the rule-16 frame (on a 162° plan the
   +offset side is WSW, so "east" is the negative side). Every key lands in
   the decision log.

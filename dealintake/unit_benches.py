@@ -135,6 +135,7 @@ def read(run_dir: Path, prop: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if min_leg is not None and (not isinstance(min_leg, (int, float)) or min_leg <= 0):
             raise ValueError(f"{FILENAME}: {label}.min_leg_ft must be a positive number, got {min_leg!r}")
         anchor = unit_anchor(row, label)
+        end_sb = unit_end_setback(row, label)
         leads = [b for b, o in opts.items() if o.get("stagger_lead")]
         if len(leads) > 1:
             raise ValueError(f"{FILENAME}: {label} names {len(leads)} stagger_lead benches {leads} — at most one")
@@ -142,8 +143,10 @@ def read(run_dir: Path, prop: dict[str, Any]) -> dict[str, dict[str, Any]]:
         out[label] = {
             "benches": benches, "planned_lateral_ft": float(ll), "seed_benches": seed,
             "bench_opts": opts, "min_leg_ft": None if min_leg is None else float(min_leg), "anchor": anchor,
+            "end_setback_ft": end_sb,
             "edited": (sorted(benches) != sorted(seed) or round(float(ll)) != round(u["planned_lateral"]["median_ft"])
-                       or any(opts[b] for b in opts) or min_leg is not None or anchor is not None),
+                       or any(opts[b] for b in opts) or min_leg is not None or anchor is not None
+                       or end_sb is not None),
         }
     return out
 
@@ -163,6 +166,20 @@ def unit_anchor(row: dict[str, Any], label: str) -> str | None:
     if a is not None and a not in ANCHORS:
         raise ValueError(f"{FILENAME}: {label}.anchor must be one of {ANCHORS}, got {a!r}")
     return a
+
+
+def unit_end_setback(row: dict[str, Any], label: str) -> float | None:
+    """Unit-level `end_setback_ft` (Michael 2026-12-01, Snare): the HEEL / TOE setback when
+    it differs from the side setback (config planned_lateral.setback_ft, 330 ft) — e.g. 100 ft
+    at the lateral ends. narvi generates and saves with it (geo.narvi_setbacks). Absent =
+    the uniform setback on every side. The planned-lateral chord estimate is NOT recomputed:
+    correct `planned_lateral_ft` beside it."""
+    v = row.get("end_setback_ft")
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+        raise ValueError(f"{FILENAME}: {label}.end_setback_ft must be a number >= 0 (ft), got {v!r}")
+    return float(v)
 
 
 def bench_options(v: dict[str, Any], where: str) -> dict[str, Any]:
@@ -325,5 +342,5 @@ def reviewed_benches(run_dir: Path) -> dict[str, dict[str, Any]]:
               if isinstance(v, dict) and v.get("evaluate") is True}
         out[label] = {"benches": list(on), "bench_opts": on,
                       "min_leg_ft": None if row.get("min_leg_ft") is None else float(row["min_leg_ft"]),
-                      "anchor": unit_anchor(row, label)}
+                      "anchor": unit_anchor(row, label), "end_setback_ft": unit_end_setback(row, label)}
     return out
