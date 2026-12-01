@@ -1,0 +1,45 @@
+operator,wells,n_wells,county,ocd_case,afe_date,target,tvd_ft,md_ft,lateral_ft,lateral_basis,drilling_usd,completion_usd,equip_usd,facilities_usd,total_usd,family,use_d,use_c,flag
+Tumbler,David 36-24 Fed Com 101H-104H,4,Lea,25462,2025-04-25,Avalon,9505,23000,12500,stated,4985600,5070630,1098055,1612820,12767105,separate,1,1,
+Tumbler,David 111H-114H,4,Lea,25462,2025-04-25,Bone Spring,10830,24430,12500,stated,5079485,5070630,1107299,1612820,12870234,separate,1,1,
+Tumbler,David 121H-124H,4,Lea,25462,2025-04-25,Bone Spring,11220,24720,12500,stated,5089040,5070630,1110009,1612820,12882499,separate,1,1,
+Tumbler,David 135H-138H,4,Lea,25462,2025-04-25,Bone Spring,11565,25065,12500,stated,5435953,5133130,1112407,1612820,13294309,separate,1,1,
+Tumbler,David 131H-134H,4,Lea,25462,2025-04-25,Bone Spring,12395,25895,12500,stated,5456288,5133130,1118175,1612820,13320413,separate,1,1,
+Tumbler,David 201H-206H,6,Lea,25462,2025-04-25,Wolfcamp A,12775,,12500,stated,5648418,5195630,1120816,1612820,13577684,separate,1,1,AFE MD disagrees with letter
+Tumbler,David 221H-225H,5,Lea,25462,2025-04-25,Wolfcamp B,13110,26610,12500,stated,5789445,5320630,1123145,1612820,13846040,separate,1,1,
+PBEX,Dr Vogel N 101H-103H,3,Eddy/Lea,25301,2024-06-09,1st Bone Spring Sand,8080,24420,15400,md_minus_tvd_approx (3-mile),3900000,6052000,,1350000,11302000,separate,1,1,
+PBEX,Dr Vogel N 201H/203H/205H,3,Eddy/Lea,25301,2024-06-09,2nd Bone Spring Sand,9050,25390,15400,md_minus_tvd_approx (3-mile),4050000,6052000,,1350000,11452000,separate,1,1,
+MRC (Matador),Blue Chip 522H,1,Lea,25027,2024-07-15,2nd Bone Spring Sand,10850,21927,10000,stated,5062033,4717461,1016706,1046421,11840622,separate,1,1,columns sum ~2k above read total
+MRC (Matador),Blue Chip 551H,1,Lea,25027,2024-07-15,3rd Bone Spring Carbonate,11150,22527,10000,stated,5152376,4733932,1021506,880185,11785999,separate,1,1,
+MRC (Matador),Blue Chip 601H,1,Lea,25027,2024-07-15,3rd Bone Spring Sand,11720,23667,10000,stated,5200212,4733932,1030626,1046421,12009191,separate,1,1,
+EOG,Lavash 2 State Com 701H,1,Eddy,26075,2024-10-08,Wolfcamp,9575,19625,10000,md_minus_tvd_approx,3208000,4060454,479500,576100,8360679,separate,1,1,lift on a separate AFE
+EOG,Lavash 702H,1,Eddy,26075,2024-10-08,Wolfcamp,9575,19625,10000,md_minus_tvd_approx,3439000,4060454,500520,576100,8612699,separate,1,1,
+EOG,Lavash 703H,1,Eddy,26075,2024-10-08,Wolfcamp,9575,19625,10000,md_minus_tvd_approx,3208000,4060454,466500,576100,8347679,separate,1,1,
+EOG,Lavash 704H,1,Eddy,26075,2024-10-08,Wolfcamp,9575,19625,10000,md_minus_tvd_approx,3209000,4060454,433560,576100,8315739,separate,1,1,
+EOG,Lavash 721H,1,Eddy,26075,2026 budget,Wolfcamp,9775,19825,10000,md_minus_tvd_approx,3138000,4060454,524350,576100,8335529,separate,1,1,AFE date field unreliable
+EOG,Lavash 722H,1,Eddy,26075,2026 budget,Wolfcamp,9775,19825,10000,md_minus_tvd_approx,3567000,4060454,488600,576100,8728779,separate,1,1,
+EOG,Lavash 723H,1,Eddy,26075,2026 budget,Wolfcamp,9755,19825,10000,md_minus_tvd_approx,3138000,4060454,519150,576100,8330329,separate,1,1,
+EOG,Lavash 724H,1,Eddy,26075,2026 budget,Wolfcamp,9775,19825,10000,md_minus_tvd_approx,3139000,4060454,486880,576100,8299059,separate,1,1,
+Marathon,Atreides Federal Com 701H-704H,4,Eddy,25877,2025-09-01,Wolfcamp,8830,19390,10000,md_minus_tvd_approx,5704000,5088777,255000,1675000,12722777,separate,1,1,drilling includes PreSpud 285k
+COG (ConocoPhillips),Boater Federal Com 801H/802H/805H/806H,4,Lea,26226,2026-04,Wolfcamp B,12900,,,not stated,4706187,4569300,682850,1747074,11705411,separate,0,0,no MD or lateral on the AFE; columns assigned by text position
+Permian Resources,Fosters 16-15 Fed Com 132H (J-turn),1,Eddy,25325,2025-03-01,3rd Bone Spring,8562,23847,,not stated,4501091,5421425,778120,1891906,12592543,separate,0,0,OCR scan; subtotals assigned by reconciliation; J-turn
+Devon,Haflinger 22-27 Fed Com 100H,1,Lea,25296,2025-01-23,Bone Spring,10034,20034,10000,md_minus_tvd,3315543,4387122,,,7702666,fac_in_completion,1,0,
+Devon,Haflinger 121H,1,Lea,25296,2025-01-23,Bone Spring,10010,20010,10000,md_minus_tvd,3340543,4387122,,,7727666,fac_in_completion,1,0,
+Devon,Haflinger 125H,1,Lea,25296,2025-01-23,Bone Spring,10054,20054,10000,md_minus_tvd,3315543,3905791,,,7221334,fac_in_completion,1,0,
+Devon,Haflinger 231H,1,Lea,25296,2025-01-23,Bone Spring,10547,20547,10000,md_minus_tvd,2942454,4148054,,,7090508,fac_in_completion,1,0,
+Devon,Haflinger 232H,1,Lea,25296,2025-01-23,Bone Spring,10551,20551,10000,md_minus_tvd,2917454,4148054,,,7065508,fac_in_completion,1,0,
+Devon,Haflinger 233H,1,Lea,25296,2025-01-23,Bone Spring,10552,20552,10000,md_minus_tvd,2917454,3666723,,,6584177,fac_in_completion,1,0,
+Devon,Haflinger 300H,1,Lea,25296,2025-01-23,Bone Spring,11031,21031,10000,md_minus_tvd,3916100,4273550,,,8189650,fac_in_completion,1,0,
+Devon,Haflinger 303H,1,Lea,25296,2025-01-23,Bone Spring,11033,21033,10000,md_minus_tvd,3411100,4754881,,,8165981,fac_in_completion,1,0,
+Devon,Haflinger 520H,1,Lea,25296,2025-01-23,Bone Spring,9127,19127,10000,md_minus_tvd,2703384,4009336,,,6712721,fac_in_completion,1,0,
+Devon,Haflinger 521H,1,Lea,25296,2025-01-23,Bone Spring,9120,19120,10000,md_minus_tvd,3283384,4009336,,,7292721,fac_in_completion,1,0,
+Devon,Haflinger 522H,1,Lea,25296,2025-01-23,Bone Spring,9155,19155,10000,md_minus_tvd,2728384,4009336,,,6737721,fac_in_completion,1,0,
+Devon,Haflinger 524H,1,Lea,25296,2025-01-23,Bone Spring,9124,19124,10000,md_minus_tvd,3158384,4009336,,,7167721,fac_in_completion,1,0,
+Devon,Haflinger 525H/526H,2,Lea,25296,2025-01-23,Bone Spring,9106,19106,10000,md_minus_tvd,2703384,3528005,,,6231389,fac_in_completion,1,0,
+WPX (Devon),Frontier 601H/602H,2,Eddy,25200,2024-12-03,Wolfcamp,8730,18730,10000,md_minus_tvd,2879043,4637046,,,7516089,fac_in_completion,0,0,OCR scan; drilling back-calculated
+WPX (Devon),Frontier 221H/222H,2,Eddy,25200,2024-12-03,Bone Spring Sand,6712,16712,10000,md_minus_tvd,2598996,4862873,,,7461868,fac_in_completion,0,0,OCR scan
+WPX (Devon),Frontier 603H/604H,2,Eddy,25123,2025-05-01,Wolfcamp,8755,18755,10000,md_minus_tvd,3384043,5055661,,,8439704,fac_in_completion,0,0,OCR scan; back-calculated
+Mewbourne,Overlord 33/32 Fed Com 713H,1,Eddy,24820,2024-07-02,Upper Wolfcamp,8843,16786,7500,md_minus_tvd_approx,2882600,5596700,,,8479300,tcp_cc,0,0,TCP is to casing point; battery share in CC
+Mewbourne,Overlord 715H,1,Eddy,24820,2024-07-02,Upper Wolfcamp,8851,16766,7500,md_minus_tvd_approx,2882700,5596700,,,8479400,tcp_cc,0,0,
+Mewbourne,Overlord 718H,1,Eddy,24820,2024-07-02,Upper Wolfcamp,8865,16961,7500,md_minus_tvd_approx,2882600,5596700,,,8479300,tcp_cc,0,0,
+Mewbourne,Overlord 711H,1,Eddy,24820,2024-07-02,Upper Wolfcamp,8839,17027,7500,md_minus_tvd_approx,2882000,5596400,,,8478400,tcp_cc,0,0,
+Rockwood,Shepard 25/1 State Com 521H,1,Lea,25243,2025-02-01,2nd Bone Spring Sand,9200,24200,,ambiguous (AFE MD 24200 vs letter 21700),4297621,8237307,,,12534928,tcp_cc,0,0,lateral ambiguous
