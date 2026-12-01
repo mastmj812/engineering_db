@@ -160,6 +160,34 @@ def _slug(text: str) -> str:
     return out if len(out) <= 80 else f"{out[:64]}_{zlib.crc32(out.encode()):08x}"
 
 
+def _fault_md(G: dict[str, Any], units: dict[str, Any], meta: dict[str, Any] | None) -> list[str]:
+    """Fault context (config v19): our sticks and the cohort against the mapped fault layers.
+    Reported, never selected on; older signals have no section."""
+    from dealintake import faults
+
+    fg = G.get("faults")
+    urows = faults.unit_rows({u: v for u, v in units.items() if v})
+    if not meta or not meta.get("available") or (not fg and not urows):
+        return []
+    s = ["\n**Fault context** — mapped fault traces against our sticks and the cohort: a lateral *crosses* a trace, is "
+         f"*near* one (no crossing, within {meta['near_ft']:,.0f} ft) or is *clear*. Reported, never selected on. Traces "
+         "are 2-D map lines (" + "; ".join(f"{ly['label']}: {ly['note']}" for ly in meta["layers"] if ly.get("note"))
+         + "); the split is uncontrolled (operator, vintage, completion, location).\n"]
+    if urows:
+        s.append(md(faults.UNIT_HEADERS, urows))
+    if fg and fg.get("layers"):
+        s.append(f"\nCohort by fault class ({fg['perf_metric']}, median):\n")
+        s.append(md(["Layer", "Class", "Wells", "Median per 1,000 ft"], faults.split_rows(fg)))
+        headers, rows = faults.well_rows(fg)
+        if rows:
+            s.append("")
+            s.append(md(headers, rows))
+        quiet = [ly["label"] for ly in fg["layers"].values() if not (ly["n_crosses"] or ly["n_near"])]
+        if quiet:
+            s.append(f"\nNo cohort well crosses or is near a trace of: {', '.join(quiet)}.\n")
+    return s
+
+
 def render(run_dir: Path) -> Path:
     prop = json.loads((run_dir / "proposal.json").read_text(encoding="utf-8"))
     sig = json.loads((run_dir / "signals.json").read_text(encoding="utf-8"))
@@ -333,6 +361,7 @@ def render(run_dir: Path) -> Path:
                                       (f"{r['nearest']['pre_mmbbl']:g} / {r['nearest']['w24_mmbbl']:g}"
                                        if r["nearest"] and r["nearest"].get("pre_mmbbl") is not None else "—")]
                                      for r in shown]))
+            s += _fault_md(G, {u: (B["units"].get(u) or {}).get("faults") for u in G["units"]}, sig.get("faults"))
             s.append(md(["Tier", "TC wells", "Median Novi EUR/1,000 ft (group pool)"],
                         [[t, G["tier_counts"].get(t, 0), G["tier_medians_novi_eur_per_1000ft"].get(t)]
                          for t in G.get("tier_order") or pool["tier_order"]]))

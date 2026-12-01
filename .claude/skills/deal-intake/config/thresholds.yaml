@@ -1,7 +1,10 @@
 # deal-intake gate thresholds — VERSIONED. Bump config_version on ANY value
 # change and record it in the dossier snapshot; never hardcode a threshold in
 # pipeline logic. Provisional values are marked; calibrate, don't trust.
-config_version: 18                # v18 2026-11-25: LOCATIONS = BOX STICKS (box.location_stick, record set, counts as
+config_version: 19                # v19 2026-12-01: FAULT CONTEXT (faults:, dealintake/faults.py; report-only) — mapped fault
+                                  #    traces vs our sticks and the cohort: crosses / near / clear beside performance;
+                                  #    nothing selected or saved on it (Michael, Snare)
+                                  # v18 2026-11-25: LOCATIONS = BOX STICKS (box.location_stick, record set, counts as
                                   #    inventory). Gate 2 keeps or generates on BOX sticks (leg length vs the planned
                                   #    lateral; a kept bench adopts U-turns as they are); spacing chain = BOX sticks'
                                   #    own planned spacing 1/2/3 mi -> offset PDP closer-XY -> reviewer flag; Novi
@@ -320,6 +323,26 @@ swd:                              # SWD context from C4 (v11, 2026-10-13; Michae
   min_cum_mmbbl: 5.0              # an injector counts as exposure only above this cumulative (H-10 since 2015)
   poor_frac_of_median: 0.5        # cohort well is 'poor' at or below this x the cohort median EUR/1,000 ft;
                                   # poor AND exposed -> 'suspect' (flag + table row), nothing else
+
+faults:                           # fault context (v19, 2026-12-01; Michael, Snare). Reported, never selected on.
+  # He overlays these layers in anduin and compares wells that CROSS a trace with wells that do not.
+  # Per layer a lateral is: crosses (intersects a mapped trace) / near (no crossing, nearest trace
+  # within near_ft) / clear. The dossier shows each planned stick's class, and the cohort's
+  # performance split by class. Traces are 2-D map lines; the split is uncontrolled.
+  enabled: true
+  near_ft: 1000                   # provisional — "near" band for a lateral that does not cross
+  tip_ft: 50                      # nearest point within this of a trace's END = "mapped end" (an interpretation)
+  split_min_wells: 3              # cohort flag needs this many scored wells on each side
+  split_flag_ratio: 0.8           # provisional — flag when crossing median <= this x the rest (or >= its inverse)
+  layers:                         # GeoJSON (lon/lat LineStrings) in dealintake/fault_layers
+    - key: bsmt
+      label: basement faults
+      file: horne2022_bsmt.geojson
+      note: "Horne et al. 2022, Delaware Basin + Central Basin Platform; traces drawn at the Top Ellenburger, not at the landing depth"
+    - key: snf
+      label: shallow normal faults
+      file: horne2022_snf.geojson
+      note: "Horne 2022 SNF traces; a dissolution feature in the Delaware"
 
 split:                            # gate 5b — one TC or per-polygon TCs
   min_wells_per_group: 6

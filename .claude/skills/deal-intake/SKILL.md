@@ -523,6 +523,35 @@ relative to the DEAL's adjacent benches; the class is relative to ANY bench.
   curve after the runner's preview; the runner itself does not filter by
   class — it tiers and fills.
 
+### Fault context — reported, never selected on (config v19, `faults:`)
+
+Michael 2026-12-01 (Snare): he overlays two Horne 2022 layers in anduin —
+**basement faults** (Delaware Basin + Central Basin Platform) and **shallow
+normal faults** (a dissolution feature) — and compares wells that CROSS a
+trace with wells that do not, to judge whether a feature matters at the depth
+of interest ("not in all cases"). `dealintake/faults.py` makes that read
+reproducible from the GeoJSON layers in `dealintake/fault_layers`. Per layer
+a lateral is **crosses** (intersects a mapped trace), **near** (no crossing,
+nearest trace within `near_ft`, 1,000 ft PROVISIONAL) or **clear**. Per TC
+group the dossier shows:
+
+- each unit's planned sticks by class, the traces through the unit, and the
+  nearest trace — marked when the nearest point is the trace's **mapped end**
+  (a drawn tip is an interpretation; the fault need not stop there);
+- the cohort's median performance by class, and a well table (crossers first);
+- ONE flag per layer when both sides hold `split_min_wells` (3) and the
+  crossing median is ≤ `split_flag_ratio` (0.8, PROVISIONAL) × the rest.
+
+Read it with these limits, and say them: the traces are 2-D map lines (the
+basement layer is drawn at the Top Ellenburger, not at the landing depth),
+mostly regional interpretations; the split is uncontrolled (operator, vintage,
+completion and location are not separated). Calibration case: Snare WCB_2 —
+5 of 10 cohort wells cross a basement trace, median 34,628 vs 65,686 bbl per
+1,000 ft; the 55,272 curve blended both, and the unit sits at the mapped end
+of two faults. The runner never drops a well for it: which population the
+sticks belong to is the reviewer's call (a `_v2` curve, or risking). A missing
+layer file is a stated flag, not a failure.
+
 ### Gate 5.5 — anduin fits + short-history transfer
 
 Missing fits are created for the whole pool; existing fits are reused.

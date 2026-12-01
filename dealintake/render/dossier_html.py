@@ -133,6 +133,39 @@ def _swd_blocks(G: dict[str, Any], sticks: dict[str, dict[str, Any]], name: dict
     return out
 
 
+def _fault_blocks(G: dict[str, Any], sticks: dict[str, dict[str, Any]], name: dict[str, str],
+                  meta: dict[str, Any] | None) -> list[str]:
+    """Fault context (config v19): planned sticks and cohort wells against the mapped fault
+    layers — crosses / near / clear beside performance. Reported, never selected on."""
+    from dealintake import faults
+
+    fg = G.get("faults")
+    urows = faults.unit_rows({u: v.get("faults") for u, v in sticks.items() if v.get("faults")}, name)
+    if not meta or not meta.get("available") or (not fg and not urows):
+        return []
+    out = ['<div><b>Fault context</b> <span class="meta">mapped fault traces against our sticks and the cohort: a lateral '
+           f"crosses a trace, is near one (no crossing, within {meta['near_ft']:,.0f} ft) or is clear. Traces are 2-D map "
+           "lines — " + _esc("; ".join(f"{ly['label']}: {ly['note']}" for ly in meta["layers"] if ly.get("note")))
+           + ". A drawn fault end is an interpretation. The split is uncontrolled (operator, vintage, completion, "
+           "location). Context for the reviewer; nothing is selected on it.</span></div>"]
+    if urows:
+        out.append(_table(faults.UNIT_HEADERS, urows))
+    if fg and fg.get("layers"):
+        out.append(f'<div><b>Cohort by fault class</b> <span class="meta">median {_esc(fg["perf_metric"])}</span></div>')
+        out.append(_table(["Layer", "Class", "Wells", "Median per 1,000 ft"],
+                          [[a, b, n, num(m, ",.0f")] for a, b, n, m in faults.split_rows(fg)]))
+        headers, rows = faults.well_rows(fg)
+        if rows:
+            n_fixed = 5
+            out.append(_table(headers, [r[:n_fixed] + [
+                _chip(c, "#dc2626") if str(c).startswith("crosses") else _chip(c, "#d97706") if str(c).startswith("near") else c
+                for c in r[n_fixed:]] for r in rows]))
+        quiet = [ly["label"] for ly in fg["layers"].values() if not (ly["n_crosses"] or ly["n_near"])]
+        if quiet:
+            out.append(f'<div class="meta">No cohort well crosses or is near a trace of: {_esc(", ".join(quiet))}.</div>')
+    return out
+
+
 def _table(headers: list[str], rows: list[list[Any]], cls: str = "") -> str:
     h = "".join(f"<th>{_esc(x)}</th>" for x in headers)
     body = "".join("<tr>" + "".join(f"<td>{_cell(c)}</td>" for c in r) + "</tr>" for r in rows)
@@ -457,6 +490,7 @@ def render(run_dir: Path) -> Path:
                                    else "more standoff than the cohort median")]
                                  for u, s in so["units"].items() if s]))
             p += _swd_blocks(G, sticks, name, sig.get("swd"))
+            p += _fault_blocks(G, sticks, name, sig.get("faults"))
             p.append(_table(["Scenario of the well (own history)" if so else "Tier", "TC wells", "Median Novi EUR/1,000 ft (group pool)"],
                             [[t, G["tier_counts"].get(t, 0), G["tier_medians_novi_eur_per_1000ft"].get(t)] for t in G.get("tier_order") or pool["tier_order"]]))
             for f in G["flags"]:
