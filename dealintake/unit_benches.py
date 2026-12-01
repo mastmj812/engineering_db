@@ -259,6 +259,13 @@ def read_pools(run_dir: Path) -> dict[str, dict[str, Any]]:
                                      classes (standalone / codev_stack / topfill /
                                      underfill / sandwich) — a reviewer SELECTION
 
+          admit_standalone: ["4238935259"]   named wells kept despite the
+                                     `spacing_standalone` exclusion (no same-zone
+                                     neighbour at first production) — a reviewer
+                                     call for a stick that is itself unbounded
+                                     in its bench (Michael 2026-12-01, Snare);
+                                     every other exclusion still applies
+
     `tags` alone widens the pool; `below` + `min_standoff_ft` go together.
     {} when the file or the section is absent."""
     path = run_dir / FILENAME
@@ -270,7 +277,7 @@ def read_pools(run_dir: Path) -> dict[str, dict[str, Any]]:
         where = f"{FILENAME}: pools.{b}"
         if not isinstance(v, dict):
             raise ValueError(f"{where} must be a mapping")  # noqa: TRY004 — a file-content error
-        stray = sorted(set(v) - {"tags", "below", "min_standoff_ft", "scenario_classes"})
+        stray = sorted(set(v) - {"tags", "below", "min_standoff_ft", "scenario_classes", "admit_standalone"})
         if stray:
             raise ValueError(f"{where}: unknown key(s) {stray}")
         rule: dict[str, Any] = {}
@@ -289,6 +296,12 @@ def read_pools(run_dir: Path) -> dict[str, dict[str, Any]]:
             if isinstance(so, bool) or not isinstance(so, (int, float)) or so <= 0:
                 raise ValueError(f"{where}.min_standoff_ft must be a positive number (ft), got {so!r}")
             rule["min_standoff_ft"] = float(so)
+        adm = v.get("admit_standalone")
+        if adm is not None:
+            ids = [str(a) for a in adm] if isinstance(adm, list) else []
+            if not ids or any(isinstance(a, bool) or not (s.isdigit() and len(s) == 10) for a, s in zip(adm, ids)):
+                raise ValueError(f"{where}.admit_standalone must be a non-empty list of api10s, got {adm!r}")
+            rule["admit_standalone"] = ids
         if ("below" in rule) != ("min_standoff_ft" in rule):
             raise ValueError(f"{where}: `below` and `min_standoff_ft` go together")
         if not rule:

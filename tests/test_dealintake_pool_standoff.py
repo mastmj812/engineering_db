@@ -125,3 +125,28 @@ def test_buildup_shows_tvd_and_standoff():
     assert row[BUILDUP_HEADERS.index("TVD ft")] == 11145 and row[i] == 434
     assert len(row) == len(BUILDUP_HEADERS)
     assert {"tvd_ft", "standoff_ft"} <= set(BUILDUP_COLS)
+
+
+def test_admit_standalone_keeps_named_wells_only():
+    # Michael 2026-12-01 (Snare): a single WCB_2 stick is unbounded in its bench, so the reviewer
+    # admits a named standalone offset; other standalone wells and other exclusions are unchanged
+    rule = {"tags": ["WCB_2"], "admit_standalone": ["4238935259"]}
+    a = {**cand("4238935259", 11826, None), "lateral_closer_xy_ft": 2800.0}
+    b = {**cand("4238930000", 11826, None), "lateral_closer_xy_ft": 2800.0}
+    old = {**cand("4238935259", 11826, None), "lateral_closer_xy_ft": None, "months_produced": 2}
+    eligible, excluded, _ = classify([a, b], CFG, bench="WCB_2", planned_stack=["WCB_2"], planned_lateral_ft=9900.0,
+                                     basin="delaware", planned_spacing_ft=1200.0, pool_rule=rule)
+    assert [c["api10"] for c in eligible] == ["4238935259"] and eligible[0]["admitted_standalone"] is True
+    assert {c["api10"]: c["exclusion"] for c in excluded} == {"4238930000": "spacing_standalone"}
+    _, excluded, _ = classify([old], CFG, bench="WCB_2", planned_stack=["WCB_2"], planned_lateral_ft=9900.0,
+                              basin="delaware", planned_spacing_ft=1200.0, pool_rule=rule)
+    assert "spacing_standalone" not in excluded[0]["exclusion"] and excluded[0]["exclusion"]
+
+
+def test_read_pools_admit_standalone(tmp_path):
+    _yaml(tmp_path, "units: {}\npools:\n  WCB_2: {tags: [WCB_2, WCC], admit_standalone: [4238935259]}\n")
+    assert unit_benches.read_pools(tmp_path) == {"WCB_2": {"tags": ["WCB_2", "WCC"], "admit_standalone": ["4238935259"]}}
+    for bad in ("[]", "42389", "[42389]", "[true]"):
+        _yaml(tmp_path, f"units: {{}}\npools:\n  WCB_2: {{admit_standalone: {bad}}}\n")
+        with pytest.raises(ValueError, match="admit_standalone"):
+            unit_benches.read_pools(tmp_path)
