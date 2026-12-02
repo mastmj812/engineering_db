@@ -1,6 +1,6 @@
 # BOX D&C capex: first pass from public data
 
-Built 2026-12-02T14:07-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
+Built 2026-12-02T14:13-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
 This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 
 ## The equation (per well, 2026 cost level)
@@ -268,6 +268,7 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
 ## Files
 
 - `sticks_capex.csv`: one row per inventory stick.
-- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher, coloured by D&C $MM, D&C $/ft, DC&F $/ft,
-  the model's difference from Steven in % (D&C or DC&F; unpriced sticks dark grey), the Novi-implied D&C $/ft, or the model's difference
-  from it (benchmark only). Same scale in both basins. Plus this report. No external library or tiles: it opens anywhere.
+- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher. Everything on the map is DC&F: pick this
+  model, Steven or Novi-implied (benchmark only; their D&C line plus the same flat facilities), as total $MM or $ per completed ft, or
+  the model's difference from Steven or from Novi-implied in % (sticks Steven has not priced are dark grey). One scale per unit,
+  shared by the three sources and both basins. Plus this report. No external library or tiles: it opens anywhere.

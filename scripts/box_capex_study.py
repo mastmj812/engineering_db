@@ -47,19 +47,13 @@ FIXED_AT_10K = 3.0e6                # fixed D&C $ at 10,000 ft TVD; public sensi
 FIXED_RANGE = (1.3e6, 3.9e6)
 REF_LATERAL = {"delaware": 10_900.0, "midland": 12_000.0}   # the lateral the public $/ft figures refer to (EIA 2025 Permian mean; FANG / HighPeak)
 VIRIDIS = ("#440154", "#46327e", "#365c8d", "#277f8e", "#1fa187", "#4ac16d", "#a0da39", "#fde725")
-MEASURES = {  # key: (label, unit, class breaks) - one fixed scale per measure across both basins
-    "dc_mm": ("D&C", "$MM", (5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 9.0)),
-    "dc_ft": ("D&C per completed ft", "$/ft", (550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0)),
-    "dcf_ft": ("DC&F per completed ft", "$/ft", (650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0)),
-    # model minus Steven as % of Steven, like for like: D&C against his capex less his flat facilities, DC&F against his capex
-    "dc_vs_steven": ("Model D&C vs Steven D&C", "%", (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)),
-    "dcf_vs_steven": ("Model DC&F vs Steven", "%", (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)),
-    # Novi Intelligence: BENCHMARK ONLY. The Novi-implied value is their planned-stick D&C read back as a line in lateral + TVD.
-    "novi_ft": ("Novi-implied D&C per completed ft (benchmark)", "$/ft", (550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0)),
-    "dc_vs_novi": ("Model D&C vs Novi-implied", "%", (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)),
-}
-DIVERGING = ("#2166ac", "#4393c3", "#92c5de", "#c6dbef", "#9e9e9e", "#fcbba1", "#f4a582", "#d6604d", "#b2182b")  # blue = model below Steven
-MAP_IDX = {"dc_mm": 2, "dc_ft": 3, "dcf_ft": 4, "dc_vs_steven": 10, "dcf_vs_steven": 11, "novi_ft": 13, "dc_vs_novi": 14}
+# The map shows DC&F only (Michael 2026-12-02): pick whose number, then total or per completed ft. One fixed scale per unit,
+# shared by the three sources and both basins. Steven's capex already is DC&F; Novi-implied D&C gets the same flat facilities.
+MAP_SOURCES = {"model": "This model", "steven": "Steven", "novi": "Novi-implied (benchmark)",
+               "vs_steven": "This model vs Steven (%)", "vs_novi": "This model vs Novi-implied (%)"}
+MAP_BINS = {"mm": (6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5), "ft": (600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 950.0),
+            "pct": (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)}
+DIVERGING = ("#2166ac", "#4393c3", "#92c5de", "#c6dbef", "#9e9e9e", "#fcbba1", "#f4a582", "#d6604d", "#b2182b")  # blue = model below the other
 
 _STICKS_SQL = """
 SELECT s.location_id, s.basin, s.formation_blueox, s.well_name, s.well_type, s.pad_id,
@@ -214,7 +208,7 @@ def _md_to_html(md: str) -> str:
 
 
 def _share_page(d: pd.DataFrame, report_md: str, built: str) -> str:
-    """One self-contained page to send: the map (basin switcher, five colour options) and the report."""
+    """One self-contained page to send: the map (basin switcher; DC&F by source, total or per ft) and the report."""
     basins = {}
     for b, gb in d.groupby("basin"):
         benches = sorted(gb.formation_blueox.unique())
@@ -225,14 +219,10 @@ def _share_page(d: pd.DataFrame, report_md: str, built: str) -> str:
             if isinstance(r.turn_geo, str):
                 legs = [*legs, json.loads(r.turn_geo)["coordinates"]]      # draw the non-producing arc with the legs
             feats.append([benches.index(r.formation_blueox), legs,
-                          round(r.dc_mm, 2), round(r.dc_ft), round(r.dcf_ft), r.well_name, int(r.completed_lateral_ft), int(r.target_tvd_ft),
-                          int(r.well_type == "uturn"), r.basis_flags,
-                          None if pd.isna(r.dc_vs_steven) else round(r.dc_vs_steven, 1), None if pd.isna(r.dcf_vs_steven) else round(r.dcf_vs_steven, 1),
-                          None if pd.isna(r.steven_capex_mm) else round(r.steven_capex_mm, 2),
-                          round(r.novi_implied_ft), round(r.dc_vs_novi, 1)])
+                          round(r.dcf_mm, 3), None if pd.isna(r.steven_capex_mm) else round(r.steven_capex_mm, 3), round(r.novi_implied_dcf_mm, 3),
+                          r.well_name, int(r.completed_lateral_ft), int(r.target_tvd_ft), int(r.well_type == "uturn"), r.basis_flags])
         basins[b] = {"benches": benches, "f": feats}
-    meas = {k: {"label": v[0], "unit": v[1], "bins": v[2], "colors": DIVERGING if "_vs_" in k else VIRIDIS, "i": MAP_IDX[k]} for k, v in MEASURES.items()}
-    payload = json.dumps({"basins": basins, "m": meas}, separators=(",", ":"))
+    payload = json.dumps({"basins": basins, "src": MAP_SOURCES, "bins": MAP_BINS, "seq": VIRIDIS, "div": DIVERGING}, separators=(",", ":"))
     return f"""<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
 <title>BOX D&C capex: first pass</title>
 <style>
@@ -268,7 +258,8 @@ td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){{text-align:left}}
 <div class="panel" id=info><div class=m id=cnt></div>
 <div class=m>{'Drilling on internal costs, the rest public data' if 'Drilling calibrated on' in report_md else 'Public data only'}, 2026 cost level. An assumption for review, not a cost of record. Built {built}.
 Drag to pan, scroll to zoom, click a stick for its numbers.</div>
-<div id=pick style="margin-top:6px"></div></div>
+<div style="margin-top:6px"><b>DC&amp;F</b> (D&amp;C + $1.0 MM facilities)</div><div id=pick></div>
+<div class=seg id=unit style="margin-top:6px"><button data-u=mm aria-pressed=false>Total $MM</button><button data-u=ft aria-pressed=true>$ per completed ft</button></div></div>
 <div class="panel" id=bench></div><div class="panel" id=leg></div><div id=scale><span></span></div><div class="panel" id=pop></div>
 <div id=report><article>{_md_to_html(report_md)}</article></div></main>
 <script>
@@ -276,15 +267,19 @@ Drag to pan, scroll to zoom, click a stick for its numbers.</div>
 const D={payload};
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), $=id=>document.getElementById(id);
 const KX=Math.cos(31.8*Math.PI/180), FT_PER_DEG=364000, made={{}};
-let cur='dc_ft', basin=null, M=null, view={{cx:0,cy:0,s:1}}, W=0, H=0, raf=0;
-const col=(m,v)=>{{if(v===null)return '#555';const b=D.m[m].bins;let i=0;while(i<b.length&&v>=b[i])i++;return D.m[m].colors[i];}};
+let src='model', unit='ft', basin=null, M=null, view={{cx:0,cy:0,s:1}}, W=0, H=0, raf=0;
+// f = [bench, parts, model DC&F $MM, Steven capex $MM or null, Novi-implied DC&F $MM, name, completed ft, TVD ft, U-turn, flags]
+const IDX={{model:2,steven:3,novi:4}}, isPct=()=>src.startsWith('vs_'), kind=()=>isPct()?'pct':unit;
+const val=f=>{{if(src==='vs_steven')return f[3]===null?null:(f[2]/f[3]-1)*100;if(src==='vs_novi')return (f[2]/f[4]-1)*100;
+  const v=f[IDX[src]];return v===null?null:unit==='mm'?v:v*1e6/f[6];}};
+const col=v=>{{if(v===null)return '#555';const b=D.bins[kind()],c=isPct()?D.div:D.seq;let i=0;while(i<b.length&&v>=b[i])i++;return c[i];}};
 function make(b){{
   const B=D.basins[b]; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   const items=B.f.map(f=>{{const parts=f[1].map(leg=>{{const a=new Float32Array(leg.length*2);
       leg.forEach((p,i)=>{{const x=p[0]*KX,y=-p[1];a[2*i]=x;a[2*i+1]=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}});return a;}});return {{f,parts,c:''}};}});
   return {{B,items,box:[x0,y0,x1,y1],on:B.benches.map(()=>true),styled:null}};
 }}
-function restyle(){{if(M.styled===cur)return;const i=D.m[cur].i;for(const it of M.items)it.c=col(cur,it.f[i]);M.styled=cur;}}
+function restyle(){{const k=src+kind();if(M.styled===k)return;for(const it of M.items)it.c=col(val(it.f));M.styled=k;}}
 function fit(){{const [x0,y0,x1,y1]=M.box;view.cx=(x0+x1)/2;view.cy=(y0+y1)/2;view.s=0.94*Math.min(W/(x1-x0),H/(y1-y0));}}
 function resize(){{const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}}
 function draw(){{raf=0;if(!M)return;ctx.clearRect(0,0,W,H);
@@ -305,8 +300,9 @@ function pick(px,py){{const s=view.s,ox=W/2-view.cx*s,oy=H/2-view.cy*s;let best=
     const ax=a[i]*s+ox,ay=a[i+1]*s+oy,bx=a[i+2]*s+ox,by=a[i+3]*s+oy,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;
     let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=t<0?0:t>1?1:t;const ex=ax+t*dx-px,ey=ay+t*dy-py,d=ex*ex+ey*ey;if(d<bd){{bd=d;best=it;}}}}}}
   return best;}}
-function popup(it,px,py){{const f=it.f,p=$('pop');
-  p.innerHTML=`<button onclick="hidePop()">&#10005;</button><b>${{M.B.benches[f[0]]}}</b> &middot; ${{f[5]}}${{f[8]?' &middot; U-turn':''}}<br>D&amp;C <b>$${{f[2].toFixed(2)}} MM</b> &middot; $${{f[3]}}/ft<br>DC&amp;F $${{f[4]}}/ft<br>completed lateral ${{f[6].toLocaleString()}} ft &middot; TVD ${{f[7].toLocaleString()}} ft${{f[12]===null?'<br>not priced by Steven':'<br>Steven $'+f[12].toFixed(2)+' MM &middot; model D&amp;C '+(f[10]>0?'+':'')+f[10]+'% &middot; DC&amp;F '+(f[11]>0?'+':'')+f[11]+'%'}}<br>Novi-implied D&amp;C $${{f[13]}}/ft &middot; model ${{(f[14]>0?'+':'')+f[14]}}%${{f[9]?'<br><i>'+f[9]+'</i>':''}}`;
+function popup(it,px,py){{const f=it.f,p=$('pop'),L=f[6],ln=(n,v)=>n+' <b>$'+v.toFixed(2)+' MM</b> &middot; $'+Math.round(v*1e6/L).toLocaleString()+'/ft',
+    pc=o=>{{const x=(f[2]/o-1)*100;return ' (model '+(x>0?'+':'')+x.toFixed(1)+'%)';}};
+  p.innerHTML=`<button onclick="hidePop()">&#10005;</button><b>${{M.B.benches[f[0]]}}</b> &middot; ${{f[5]}}${{f[8]?' &middot; U-turn':''}}<br>completed lateral ${{L.toLocaleString()}} ft &middot; TVD ${{f[7].toLocaleString()}} ft<br><span class=m>DC&amp;F</span><br>${{ln('This model',f[2])}}<br>${{f[3]===null?'Steven: not priced':ln('Steven',f[3])+pc(f[3])}}<br>${{ln('Novi-implied',f[4])+pc(f[4])}}${{f[9]?'<br><i>'+f[9]+'</i>':''}}`;
   p.style.display='block';p.style.left=Math.min(px+12,W-310)+'px';p.style.top=Math.min(py+12,H-150)+'px';}}
 let drag=null;
 cv.addEventListener('pointerdown',e=>{{drag={{x:e.offsetX,y:e.offsetY,cx:view.cx,cy:view.cy,moved:false}};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';}});
@@ -322,19 +318,23 @@ function show(b){{basin=b;M=made[b]||(made[b]=make(b));restyle();resize();fit();
   $('bench').querySelectorAll('input').forEach(e=>e.onchange=()=>{{M.on[+e.dataset.i]=e.checked;hidePop();redraw();}});
   $('cnt').innerHTML='<b style="color:var(--fg);font-size:13px">'+b[0].toUpperCase()+b.slice(1)+'</b> &middot; '+M.items.length.toLocaleString()+' inventory sticks';
   document.querySelectorAll('#basins button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.b===b));redraw();}}
-function legend(){{const m=D.m[cur],b=m.bins;let h='<b>'+m.label+', '+m.unit+'</b>';
-  m.colors.forEach((c,i)=>{{const t=i==0?'< '+b[0]:i==b.length?'\\u2265 '+b[i-1]:b[i-1]+' \\u2013 '+b[i];h+='<div><span style="background:'+c+'"></span>'+t+'</div>';}});
-  if(cur.endsWith('_vs_steven'))h+='<div><span style="background:#555"></span>not priced by Steven</div><div class=m>blue = model below Steven</div>';
-  if(cur==='dc_vs_novi')h+='<div class=m>blue = model below Novi-implied</div>';
-  if(cur.includes('novi'))h+='<div class=m>Novi-implied = a straight-line read-back of their cost. Comparison only.</div>';
+function legend(){{const k=kind(),b=D.bins[k],c=isPct()?D.div:D.seq;
+  let h='<b>'+D.src[src]+'</b><div class=m>DC&amp;F'+(k==='mm'?', total $MM':k==='ft'?', $ per completed ft':', difference in %')+'</div>';
+  c.forEach((x,i)=>{{const t=i==0?'< '+b[0]:i==b.length?'\\u2265 '+b[i-1]:b[i-1]+' \\u2013 '+b[i];h+='<div><span style="background:'+x+'"></span>'+t+'</div>';}});
+  if(src.includes('steven'))h+='<div><span style="background:#555"></span>not priced by Steven</div>';
+  if(isPct())h+='<div class=m>blue = model below '+(src==='vs_steven'?'Steven':'Novi-implied')+'</div>';
+  if(src.includes('novi'))h+='<div class=m>Novi-implied = a straight-line read-back of their D&amp;C, plus the same $1.0 MM facilities. Comparison only.</div>';
   $('leg').innerHTML=h+'<div class=m>U-shaped stick = U-turn (placeholder adder)</div>';}}
 $('basins').innerHTML=Object.keys(D.basins).map(b=>`<button data-b=${{b}}>${{b[0].toUpperCase()+b.slice(1)}}</button>`).join('');
 document.querySelectorAll('#basins button').forEach(e=>e.onclick=()=>show(e.dataset.b));
-$('pick').innerHTML=Object.entries(D.m).map(([k,m])=>`<label><input type=radio name=m value=${{k}} ${{k==cur?'checked':''}}> ${{m.label}} (${{m.unit}})</label>`).join('');
-document.querySelectorAll('input[name=m]').forEach(e=>e.onchange=()=>{{cur=e.value;restyle();legend();redraw();}});
+$('pick').innerHTML=Object.entries(D.src).map(([k,l])=>`<label><input type=radio name=m value=${{k}} ${{k==src?'checked':''}}> ${{l}}</label>`).join('');
+function refresh(){{document.querySelectorAll('#unit button').forEach(e=>{{e.setAttribute('aria-pressed',e.dataset.u===unit);e.disabled=isPct();}});
+  $('unit').style.opacity=isPct()?0.4:1;$('unit').title=isPct()?'A % difference is the same for the total and per ft':'';restyle();legend();hidePop();redraw();}}
+document.querySelectorAll('input[name=m]').forEach(e=>e.onchange=()=>{{src=e.value;refresh();}});
+document.querySelectorAll('#unit button').forEach(e=>e.onclick=()=>{{unit=e.dataset.u;refresh();}});
 document.querySelectorAll('#tabs button').forEach(e=>e.onclick=()=>{{const r=e.dataset.t==='report';$('report').style.display=r?'block':'none';
   $('basins').style.visibility=r?'hidden':'visible';document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===e));if(!r){{resize();redraw();}}}});
-legend();show(Object.keys(D.basins)[0]);
+show(Object.keys(D.basins)[0]);refresh();
 </script></body></html>"""
 
 
@@ -402,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     d["novi_implied_dc_mm"] = (nl[:, 0] + nl[:, 1] * d.completed_lateral_ft.to_numpy() + nl[:, 2] * d.target_tvd_ft.to_numpy()) / 1e6
     d["novi_implied_ft"] = d.novi_implied_dc_mm * 1e6 / d.completed_lateral_ft
     d["dc_vs_novi"] = (d.dc_mm / d.novi_implied_dc_mm - 1.0) * 100.0
+    d["novi_implied_dcf_mm"] = d.novi_implied_dc_mm + FACILITIES_USD / 1e6   # the same flat facilities as the model, for the DC&F map
     three = d.groupby(["basin", "formation_blueox"]).agg(n=("location_id", "size"), model=("dc_ft", "median"), steven=("steven_dc_ft", "median"),
                                                          novi=("novi_implied_ft", "median")).reset_index()
     three_tbl = "\n".join(f"| {r.basin} | {r.formation_blueox} | {r.n:,} | {r.model:,.0f} | " + (f"{r.steven:,.0f}" if pd.notna(r.steven) else "n/a")
@@ -681,9 +682,10 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
 ## Files
 
 - `sticks_capex.csv`: one row per inventory stick.
-- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher, coloured by D&C $MM, D&C $/ft, DC&F $/ft,
-  the model's difference from Steven in % (D&C or DC&F; unpriced sticks dark grey), the Novi-implied D&C $/ft, or the model's difference
-  from it (benchmark only). Same scale in both basins. Plus this report. No external library or tiles: it opens anywhere.
+- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher. Everything on the map is DC&F: pick this
+  model, Steven or Novi-implied (benchmark only; their D&C line plus the same flat facilities), as total $MM or $ per completed ft, or
+  the model's difference from Steven or from Novi-implied in % (sticks Steven has not priced are dark grey). One scale per unit,
+  shared by the three sources and both basins. Plus this report. No external library or tiles: it opens anywhere.
 """
     # The calibrated report repeats the internal cost rows, so it goes to a git-ignored file; report.md stays the public-data one.
     (a.out / ("report_internal.md" if cal else "report.md")).write_text(report, encoding="utf-8")
