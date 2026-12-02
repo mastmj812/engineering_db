@@ -17,6 +17,11 @@ Where each number comes from (inputs/ holds the two source tables):
               central reading of the public lateral-length sensitivities (range in report.md)
     d2, c1    solved so the Delaware reference well matches the public Delaware D&C $/ft, split by the AFE drilling share
     k_basin   1 for the Delaware; for the Midland the ratio that matches the public Midland D&C $/ft
+When inputs/internal_drilling_costs.csv exists (Michael's drilling costs for a 10,000 ft lateral by area + formation, with the
+median TVD of nearby same-bench wells), the DRILLING fixed cost and TVD slope are refitted on it per basin; the drilled-lateral
+term and all of completion stay on the public basis. Without the file (or with --public-only) the script is the public-data
+first pass. The internal costs stay OUT of git (Michael 2026-12-02): that input, report_internal.md, the per-stick CSV and the
+page are git-ignored; only the public-data report.md is committed.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ from etl.db import get_connection
 FACILITIES_USD = 1_000_000.0        # flat, per well: Steven's figure (confirmed with Steven, 2026-12-02)
 STEVEN_FACILITIES_USD = 1_000_000.0 # what Steven's capex_mm includes on top of D&C (confirmed 2026-12-02); backed out for D&C comparisons
 UTURN_ADDER_USD = 300_000.0         # placeholder per U-turn well, on drilling, both basins, not scaled by k_basin (Michael 2026-12-01)
+INTERNAL_LATERAL_FT = 10_000.0      # the lateral the internal drilling costs are quoted for ("2-mile")
 FIXED_AT_10K = 3.0e6                # fixed D&C $ at 10,000 ft TVD; public sensitivities imply $1.3-3.9 MM
 FIXED_RANGE = (1.3e6, 3.9e6)
 REF_LATERAL = {"delaware": 10_900.0, "midland": 12_000.0}   # the lateral the public $/ft figures refer to (EIA 2025 Permian mean; FANG / HighPeak)
@@ -105,7 +111,32 @@ def fit(afe: pd.DataFrame, pub: pd.DataFrame, tvd_ref: dict[str, float]) -> dict
 
 def cost(p: dict, basin, tvd, drilled, completed) -> tuple[np.ndarray, np.ndarray]:
     k = np.asarray(pd.Series(basin).map(p["k"]), dtype=float) if not isinstance(basin, str) else p["k"][basin]
-    return k * (p["f0"] + p["d1"] * tvd + p["d2"] * drilled), k * (p["c1"] * completed)
+    comp = k * (p["c1"] * completed)
+    if "drill" not in p:
+        return k * (p["f0"] + p["d1"] * tvd + p["d2"] * drilled), comp
+    if isinstance(basin, str):
+        f0, d1, d2 = p["drill"][basin]
+    else:
+        f0, d1, d2 = np.array([p["drill"][b] for b in basin], dtype=float).T
+    return f0 + d1 * tvd + d2 * drilled, comp
+
+
+def calibrate_drilling(p: dict, internal: pd.DataFrame) -> tuple[dict, dict]:
+    """Per-basin drilling (fixed, per ft TVD, per ft drilled lateral) from the internal 10,000 ft drilling costs at local TVD.
+
+    The rows carry no lateral variation, so the per-ft-of-lateral term stays the public one and the fixed cost is whatever
+    makes the line pass through the internal fit at 10,000 ft.
+    """
+    terms, ev = {}, {}
+    for b, g in internal[internal.use == 1].groupby("basin"):
+        slope, icpt = (float(v) for v in np.polyfit(g.tvd_local_ft, g.drill_usd, 1))
+        d2 = p["k"][b] * p["d2"]
+        terms[b] = (icpt - d2 * INTERNAL_LATERAL_FT, slope, d2)
+        res = g.drill_usd - (icpt + slope * g.tvd_local_ft)
+        ev[b] = {"n": len(g), "tvd_lo": float(g.tvd_local_ft.min()), "tvd_hi": float(g.tvd_local_ft.max()), "icpt": icpt, "slope": slope,
+                 "rmse": float(np.sqrt((res ** 2).mean())), "r2": float(1 - (res ** 2).sum() / ((g.drill_usd - g.drill_usd.mean()) ** 2).sum()),
+                 "worst": float((res / g.drill_usd).abs().max())}
+    return terms, ev
 
 
 def _fixed_sensitivity(pub_level: float, tvd: float, lat_ref: float, d1: float) -> pd.DataFrame:
@@ -235,7 +266,7 @@ td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){{text-align:left}}
 <main><canvas id=cv></canvas>
 <div class="panel" id=zoom><button id=zin title="Zoom in">+</button><button id=zout title="Zoom out">&minus;</button><button id=zfit title="Fit basin" style="font-size:12px">fit</button></div>
 <div class="panel" id=info><div class=m id=cnt></div>
-<div class=m>Public data only, 2026 cost level. An assumption for review, not a cost of record. Built {built}.
+<div class=m>{'Drilling on internal costs, the rest public data' if 'Drilling calibrated on' in report_md else 'Public data only'}, 2026 cost level. An assumption for review, not a cost of record. Built {built}.
 Drag to pan, scroll to zoom, click a stick for its numbers.</div>
 <div id=pick style="margin-top:6px"></div></div>
 <div class="panel" id=bench></div><div class="panel" id=leg></div><div id=scale><span></span></div><div class="panel" id=pop></div>
@@ -310,6 +341,7 @@ legend();show(Object.keys(D.basins)[0]);
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=Path("docs") / "box" / "capex-study-2026-12-01")
+    ap.add_argument("--public-only", action="store_true", help="ignore inputs/internal_drilling_costs.csv; writes the committed report.md")
     a = ap.parse_args(argv)
     afe = pd.read_csv(a.out / "inputs" / "nm_ocd_afes.csv")
     pub = pd.read_csv(a.out / "inputs" / "operator_costs.csv")
@@ -327,6 +359,13 @@ def main(argv: list[str] | None = None) -> int:
         d[c] = pd.to_numeric(d[c])
     tvd_ref = d.groupby("basin").target_tvd_ft.median().to_dict()
     p = fit(afe, pub, tvd_ref)
+    dr0, co0 = cost(p, d.basin, d.target_tvd_ft.to_numpy(), d.drilled_lateral_ft.to_numpy(), d.completed_lateral_ft.to_numpy())
+    d["dc_public_mm"] = (dr0 + co0 + UTURN_ADDER_USD * (d.well_type == "uturn").to_numpy()) / 1e6   # the public-data first pass, kept for comparison
+    internal_path = a.out / "inputs" / "internal_drilling_costs.csv"
+    internal, cal = None, {}
+    if internal_path.exists() and not a.public_only:
+        internal = pd.read_csv(internal_path, dtype={"ref_api10": str})
+        p["drill"], cal = calibrate_drilling(p, internal)
 
     dr, co = cost(p, d.basin, d.target_tvd_ft.to_numpy(), d.drilled_lateral_ft.to_numpy(), d.completed_lateral_ft.to_numpy())
     is_u = (d.well_type == "uturn").to_numpy()
@@ -341,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
     flag = pd.DataFrame({"U-turn: placeholder adder": d.well_type == "uturn",
                          f"lateral outside AFE range {lat_lo:,.0f}-{lat_hi:,.0f} ft": ~d.completed_lateral_ft.between(lat_lo, lat_hi),
                          f"TVD outside AFE range {tvd_lo:,.0f}-{tvd_hi:,.0f} ft": ~d.target_tvd_ft.between(tvd_lo, tvd_hi)})
+    if cal:
+        lo, hi = d.basin.map({b: 0.95 * e["tvd_lo"] for b, e in cal.items()}), d.basin.map({b: 1.05 * e["tvd_hi"] for b, e in cal.items()})
+        flag["TVD outside the internal drilling-cost range"] = ~d.target_tvd_ft.between(lo, hi)
     d["basis_flags"] = [" | ".join(c for c, v in zip(flag.columns, row, strict=True) if v) for row in flag.to_numpy()]
     d = d.merge(sv, on="location_id", how="left")
     d["steven_ft"] = d.steven_capex_mm * 1e6 / d.completed_lateral_ft
@@ -369,8 +411,8 @@ def main(argv: list[str] | None = None) -> int:
 
     a.out.mkdir(parents=True, exist_ok=True)
     cols = ["location_id", "basin", "formation_blueox", "well_name", "well_type", "pad_id", "status", "completed_lateral_ft", "drilled_lateral_ft",
-            "target_tvd_ft", "drill_mm", "compl_mm", "dc_mm", "dcf_mm", "dc_ft", "dcf_ft", "steven_capex_mm", "steven_dc_mm", "novi_implied_dc_mm", "basis_flags"]
-    d[cols].round({"drill_mm": 3, "compl_mm": 3, "dc_mm": 3, "dcf_mm": 3, "dc_ft": 1, "dcf_ft": 1, "steven_capex_mm": 3, "steven_dc_mm": 3, "novi_implied_dc_mm": 3}).to_csv(a.out / "sticks_capex.csv", index=False)
+            "target_tvd_ft", "drill_mm", "compl_mm", "dc_mm", "dcf_mm", "dc_ft", "dcf_ft", "dc_public_mm", "steven_capex_mm", "steven_dc_mm", "novi_implied_dc_mm", "basis_flags"]
+    d[cols].round({"drill_mm": 3, "compl_mm": 3, "dc_mm": 3, "dcf_mm": 3, "dc_ft": 1, "dcf_ft": 1, "dc_public_mm": 3, "steven_capex_mm": 3, "steven_dc_mm": 3, "novi_implied_dc_mm": 3}).to_csv(a.out / "sticks_capex.csv", index=False)
     built = dt.datetime.now(tz=dt.UTC).astimezone().isoformat(timespec="minutes")
 
     # ---- report tables
@@ -409,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
         co_, *_ = np.linalg.lstsq(X, y, rcond=None)
         r2 = 1 - (y - X @ co_).var() / y.var()
         kb = p["k"][b]
-        novi_read.append(f"| {b} | ${co_[0] / 1e6:.2f} MM | ${co_[1]:,.0f} | ${co_[2]:,.0f} | {r2:.2f} | ${kb * p['f0'] / 1e6:.2f} MM | ${kb * (p['d2'] + p['c1']):,.0f} | ${kb * p['d1']:,.0f} |")
+        mf0, md1, md2 = p["drill"][b] if "drill" in p else (kb * p["f0"], kb * p["d1"], kb * p["d2"])
+        novi_read.append(f"| {b} | ${co_[0] / 1e6:.2f} MM | ${co_[1]:,.0f} | ${co_[2]:,.0f} | {r2:.2f} | ${mf0 / 1e6:.2f} MM | ${md2 + kb * p['c1']:,.0f} | ${md1:,.0f} |")
     nb = nv.groupby(["basin", "bench"]).agg(n=("ll_ft", "size"), tvd=("tvd", "median"), novi=("novi_ft", "median"), model=("model_ft", "median")).reset_index()
     novi_bench_tbl = "\n".join(f"| {r.basin} | {r.bench} | {r.n:,} | {r.tvd:,.0f} | {r.novi:,.0f} | {r.model:,.0f} | {r.model / r.novi - 1:+.0%} |" for r in nb[nb.n >= 300].itertuples())
     novi_basin_tbl, novi_read = "\n".join(novi_basin_tbl), "\n".join(novi_read)
@@ -436,28 +479,69 @@ def main(argv: list[str] | None = None) -> int:
     pub_tbl = "\n".join(f"| {r.operator} | {r.basin} | {r.period} | {r.usd_per_ft:,.0f} | {'' if pd.isna(r.lateral_ft) else format(r.lateral_ft, ',.0f')} | {r.scope} | {r.read} | {'yes' if r.use_for_level else 'no'} |"
                         for r in pub.itertuples())
     k = p["k"]["midland"]
+    eq = p["drill"] if cal else {b: (kb_ * p["f0"], kb_ * p["d1"], kb_ * p["d2"]) for b, kb_ in p["k"].items()}
+    src_fix = "internal drilling costs at local TVD (10,000 ft lateral), per basin" if cal else "public lateral-length sensitivities (weak; see below)"
+    src_tvd = "internal drilling costs at local TVD, per basin" if cal else "NM pooling AFEs, within-operator"
+    internal_md = ""
+    if cal:
+        it = internal.copy()
+        it["model"] = [cost(p, r.basin, r.tvd_local_ft, INTERNAL_LATERAL_FT, INTERNAL_LATERAL_FT)[0] if r.use == 1 else np.nan for r in it.itertuples()]
+        fit_tbl = "\n".join(
+            f"| {b} | {e['n']} | {e['tvd_lo']:,.0f}-{e['tvd_hi']:,.0f} | ${e['icpt'] / 1e6:.2f} MM + ${e['slope']:,.0f} x TVD | {e['r2']:.2f} | ${e['rmse'] / 1e6:.2f} MM | {e['worst']:.0%} | "
+            f"${p['k'][b] * p['d1']:,.0f} | {(d[d.basin == b].dc_public_mm * 1e6 / d[d.basin == b].completed_lateral_ft).median():,.0f} ->{d[d.basin == b].dc_ft.median():,.0f} | "
+            f"{(d[d.basin == b].dc_mm / d[d.basin == b].dc_public_mm - 1).median():+.1%} |" for b, e in cal.items())
+        row_tbl = "\n".join(
+            f"| {r.basin} | {r.area} | {r.formation} | {'' if pd.isna(r.benches) else r.benches} | {'' if pd.isna(r.ref_api10) else r.ref_api10} | "
+            f"{'' if pd.isna(r.tvd_typed_ft) else format(r.tvd_typed_ft, ',.0f')} | {'' if pd.isna(r.tvd_local_ft) else format(r.tvd_local_ft, ',.0f')} | "
+            f"{r.n_wells if r.n_wells else ''} | {'' if pd.isna(r.radius_mi) else format(r.radius_mi, '.0f')} | {r.drill_usd / 1e6:.2f} | "
+            f"{'' if pd.isna(r.model) else format(r.model / 1e6, '.2f')} | {'' if pd.isna(r.model) else format(r.model / r.drill_usd - 1, '+.0%')} | {'' if pd.isna(r.flag) else r.flag} |"
+            for r in it.itertuples())
+        internal_md = f"""
+## Drilling calibrated on the internal drilling costs
+
+The drilling fixed cost and TVD slope come from `inputs/internal_drilling_costs.csv`: the drilling costs in the current cost model
+(the basis of Steven's capex) for a {INTERNAL_LATERAL_FT:,.0f} ft lateral on a 4-well pad, by drilling area and formation (3-string in the
+Delaware, open loop in the Midland). Those costs carry no depth, so each row was given a local TVD: the median TVD of horizontal
+wells on the row's bench within 3 mi of a reference well you named for the area (5 mi, then 10 mi, when fewer than 3 wells; planned
+surveys and permit-round depths left out). One straight line per basin is fitted through the rows.
+
+| Basin | Rows in the fit | Local TVD ft | Drilling at {INTERNAL_LATERAL_FT:,.0f} ft lateral | R2 | Fit error (rmse) | Worst row | Public TVD slope it replaces | Median D&C $/ft, public -> calibrated | D&C change (median per stick) |
+|---|---|---|---|---|---|---|---|---|---|
+{fit_tbl}
+
+- The rows hold one lateral length, so the cost per ft of drilled lateral is still the public one, and all of completion is unchanged.
+- The cost model is steps (one cost across the Bone Spring in an area, a jump at the Wolfcamp, a casing change); the line smooths them.
+- Because drilling now sits on the same cost basis as Steven's capex, the Steven benchmark below no longer checks the drilling level
+  independently. What it shows is the effect of depth, which his area + formation costs do not carry, plus the completion difference.
+- Barnett and Mississippian rows are out of the fit (a different well design, and no BOX bench).
+
+| Basin | Area | Formation | Benches matched | Reference well | TVD typed | TVD local | Wells | Radius mi | Drilling $MM | Line $MM | Line vs row | Note |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+{row_tbl}
+"""
     own = ", ".join(f"{op} ${v:,.0f}" for op, v in p["d1_by_operator"].items())
-    report = f"""# BOX D&C capex: first pass from public data
+    report = f"""# BOX D&C capex: {"drilling on internal costs, the rest from public data" if cal else "first pass from public data"}
 
 Built {built} by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
-This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
+This is a cost ASSUMPTION for review. {"Drilling is calibrated on the internal drilling costs; no AFE of ours is in it yet." if cal else "No AFE of ours is in it yet."}
 
 ## The equation (per well, 2026 cost level)
 
 | Term | Delaware | Midland | Source |
 |---|---|---|---|
-| Drilling, fixed | ${p['f0'] / 1e6:.2f} MM | ${k * p['f0'] / 1e6:.2f} MM | public lateral-length sensitivities (weak; see below) |
-| Drilling, per ft of target TVD | ${p['d1']:,.0f}/ft | ${k * p['d1']:,.0f}/ft | NM pooling AFEs, within-operator |
-| Drilling, per ft of drilled lateral | ${p['d2']:,.0f}/ft | ${k * p['d2']:,.0f}/ft | level from operator $/ft; D share from AFEs |
+| Drilling, fixed | ${eq['delaware'][0] / 1e6:.2f} MM | ${eq['midland'][0] / 1e6:.2f} MM | {src_fix} |
+| Drilling, per ft of target TVD | ${eq['delaware'][1]:,.0f}/ft | ${eq['midland'][1]:,.0f}/ft | {src_tvd} |
+| Drilling, per ft of drilled lateral | ${eq['delaware'][2]:,.0f}/ft | ${eq['midland'][2]:,.0f}/ft | level from operator $/ft; D share from AFEs |
 | Completion, per ft of completed lateral | ${p['c1']:,.0f}/ft | ${k * p['c1']:,.0f}/ft | level from operator $/ft; C share from AFEs |
 | Drilling, U-turn adder per well | ${UTURN_ADDER_USD / 1e6:.2f} MM | ${UTURN_ADDER_USD / 1e6:.2f} MM | PLACEHOLDER (your call, 2026-12-01); no U-turn cost data |
 | Facilities | ${FACILITIES_USD / 1e6:.2f} MM flat | ${FACILITIES_USD / 1e6:.2f} MM flat | Steven's flat figure (confirmed with him 2026-12-02) |
 
 `D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + {FACILITIES_USD / 1e6:.2f}`.
-The Midland column is the Delaware column times {k:.3f} (one basin factor on all of D&C); the U-turn adder is not scaled.
+{"The two per-ft-of-lateral terms in the Midland column are the Delaware ones" if cal else "The Midland column is the Delaware column"} times {k:.3f} (one basin factor{"" if cal else " on all of D&C"}); the U-turn adder is not scaled.
 A U-turn pays for its turn arc as drilled footage (not completed footage) plus the adder.
-
-Reference wells the level is tied to:
+{"The drilling fixed cost is the value at zero lateral and zero depth of a line fitted at 10,000 ft lateral; it is not a cost on its own." if cal else ""}
+{internal_md}
+Reference wells the public level is tied to{" (completion and the per-ft-of-lateral drilling term; drilling level no longer)" if cal else ""}:
 - Delaware: {REF_LATERAL['delaware']:,.0f} ft lateral at {tvd_ref['delaware']:,.0f} ft TVD (inventory median) = ${p['level']['delaware']:,.0f}/ft D&C, the median of the latest verified figure from each of Permian Resources, EOG, APA and Matador.
 - Midland: {REF_LATERAL['midland']:,.0f} ft lateral at {tvd_ref['midland']:,.0f} ft TVD (inventory median) = ${p['level']['midland']:,.0f}/ft, the median of Diamondback, APA, Ovintiv and HighPeak.
 
@@ -601,7 +685,8 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
   the model's difference from Steven in % (D&C or DC&F; unpriced sticks dark grey), the Novi-implied D&C $/ft, or the model's difference
   from it (benchmark only). Same scale in both basins. Plus this report. No external library or tiles: it opens anywhere.
 """
-    (a.out / "report.md").write_text(report, encoding="utf-8")
+    # The calibrated report repeats the internal cost rows, so it goes to a git-ignored file; report.md stays the public-data one.
+    (a.out / ("report_internal.md" if cal else "report.md")).write_text(report, encoding="utf-8")
     print(json.dumps({k_: v for k_, v in p.items()}, indent=1, default=float))
     print(basin_tbl, sv_tbl, afe_tbl, sep="\n")
     share = a.out / "box_capex_first_pass.html"
