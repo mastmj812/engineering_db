@@ -1,6 +1,6 @@
 # BOX D&C capex: first pass from public data
 
-Built 2026-12-02T10:27-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
+Built 2026-12-02T14:13-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
 This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 
 ## The equation (per well, 2026 cost level)
@@ -18,7 +18,8 @@ This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 The Midland column is the Delaware column times 0.857 (one basin factor on all of D&C); the U-turn adder is not scaled.
 A U-turn pays for its turn arc as drilled footage (not completed footage) plus the adder.
 
-Reference wells the level is tied to:
+
+Reference wells the public level is tied to:
 - Delaware: 10,900 ft lateral at 10,440 ft TVD (inventory median) = $738/ft D&C, the median of the latest verified figure from each of Permian Resources, EOG, APA and Matador.
 - Midland: 12,000 ft lateral at 8,639 ft TVD (inventory median) = $580/ft, the median of Diamondback, APA, Ovintiv and HighPeak.
 
@@ -267,6 +268,7 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
 ## Files
 
 - `sticks_capex.csv`: one row per inventory stick.
-- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher, coloured by D&C $MM, D&C $/ft, DC&F $/ft,
-  the model's difference from Steven in % (D&C or DC&F; unpriced sticks dark grey), the Novi-implied D&C $/ft, or the model's difference
-  from it (benchmark only). Same scale in both basins. Plus this report. No external library or tiles: it opens anywhere.
+- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher. Everything on the map is DC&F: pick this
+  model, Steven or Novi-implied (benchmark only; their D&C line plus the same flat facilities), as total $MM or $ per completed ft, or
+  the model's difference from Steven or from Novi-implied in % (sticks Steven has not priced are dark grey). One scale per unit,
+  shared by the three sources and both basins. Plus this report. No external library or tiles: it opens anywhere.

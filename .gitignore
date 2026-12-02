@@ -14,3 +14,5 @@ runs/
 # capex study: per-stick outputs stay local (regenerate with python -m scripts.box_capex_study)
 docs/box/capex-study-*/sticks_capex.csv
 docs/box/capex-study-*/box_capex_first_pass.html
+docs/box/capex-study-*/inputs/internal_drilling_costs.csv
+docs/box/capex-study-*/report_internal.md
