@@ -348,21 +348,32 @@ def gunbarrel_preview(
                 rows += leg_rows([{"geom": s["geom"], "completed_lateral_ft": s.get("ll_ft"),
                                    "n_legs": s.get("n_legs") or 1}], project, prox, s_tvd)
                 rows[-1]["tvd_ft"] = s_tvd
-            tvds = [float(r["tvd_ft"]) for r in rows if r["tvd_ft"] is not None]
-            sps = [float(s["spacing_ft"]) for s in mine if s.get("spacing_ft")]
-            if not rows or not tvds:
+            # Reviewer `cull_box_pdp: true`: a stick inside a producer's envelope is dropped, the rest stay.
+            cull_box = bool(opts.get("cull_box_pdp")) and prox is not None
+            all_rows, all_mine = rows, mine
+            if cull_box:
+                keep = [not (r.get("proximity") or {}).get("cull") for r in all_rows]
+                rows = [r for r, k in zip(all_rows, keep, strict=True) if k]
+                mine = [s for s, k in zip(all_mine, keep, strict=True) if k]
+            tvds = [float(r["tvd_ft"]) for r in all_rows if r["tvd_ft"] is not None]
+            sps = [float(s["spacing_ft"]) for s in all_mine if s.get("spacing_ft")]
+            if not all_rows or not tvds:
                 continue
             uturn = [(s.get("n_legs") or 1) > 1 for s in mine]
             planned[b] = {"source": "box", "tvd_ft": statistics.median(tvds), "tvd_source": "BOX stick",
                           "spacing_ft": statistics.median(sps) if sps else 0.0, "spacing_source": "box_kept",
                           "offsets_ft": [r["offset_ft"] for r in rows], "lateral_ft": [r["lateral_ft"] for r in rows],
                           "leg_offsets_ft": [o for r in rows for o in r["leg_offsets_ft"]],
-                          "sticks_wkt": [r["leg"]["geom"].wkt for r in rows], "culled_wkt": [], "turns_wkt": [],
+                          "sticks_wkt": [r["leg"]["geom"].wkt for r in rows],
+                          "culled_wkt": [r["leg"]["geom"].wkt for r in all_rows if not any(r is k for k in rows)],
+                          "turns_wkt": [],
                           "well_type": "uturn" if uturn and all(uturn) else "mixed" if any(uturn) else "single",
-                          "pin_offset_ft": None, "n_generated": len(rows), "rules": [],
+                          "pin_offset_ft": None, "n_generated": len(all_rows),
+                          "rules": ([(f"{len(all_rows) - len(rows)} of {len(all_rows)} BOX stick(s) culled by PDP "
+                                      "proximity (reviewer cull_box_pdp)")] if len(rows) < len(all_rows) else []),
                           "role": opts.get("role", "base"), "winerack": False,
                           "stick_ids": [s["stick_id"] for s in mine],
-                          "proximity": proximity.summarize(rows, rows, enabled=False)}
+                          "proximity": proximity.summarize(all_rows, rows, enabled=cull_box)}
             continue
         tvd = opts.get("tvd_ft", tvd_by.get(b))
         if tvd is None:
@@ -1398,13 +1409,23 @@ def evaluate(
                     sticks = [s for s in wh.box_sticks(conn, geom)
                               if s["formation_blueox"] == bench
                               and stick_relation(s["geom"], geom, float(cfg["alignment"]["stick_inside_tolerance_ft"])) == "inside"]
+                    if opts.get("cull_box_pdp") and prox is not None:
+                        # Reviewer per-stick cull: a kept stick with a leg inside a producer's envelope is dropped.
+                        hit = [any(prox.check(leg, float(s["tvd"] or tvd_u))["cull"] for leg in stick_legs(s["geom"]))
+                               for s in sticks]
+                        UB["box_culled"] = [str(s["well_name"] or f"box-{s['stick_id']}")     # narvi's name for an adopted stick
+                                            for s, h in zip(sticks, hit, strict=True) if h]
+                        if UB["box_culled"]:
+                            UB["row_rules"].append(f"{len(UB['box_culled'])} of {len(sticks)} BOX stick(s) culled by PDP "
+                                                   "proximity (reviewer cull_box_pdp)")
+                        sticks = [s for s, h in zip(sticks, hit, strict=True) if not h]
                     UB["locations"] = [{"id": s["stick_id"], "src": "box", "name": s["well_name"], "ll_ft": s["ll_ft"],
                                         "tvd": s["tvd"], "n_legs": s.get("n_legs") or 1, "wkt": s["geom"].wkt}
                                        for s in sticks]
                     UB["box_set_ids"] = sorted({s["set_id"] for s in sticks})
                     if any((s.get("n_legs") or 1) > 1 for s in sticks):
                         UB["well_type"] = "uturn" if all((s.get("n_legs") or 1) > 1 for s in sticks) else "mixed"
-                    if prox is not None:      # a kept pattern is never culled here — flag only (one row per leg)
+                    if prox is not None:      # what is left is flag only (one row per leg)
                         project_n, _, _ = gunbarrel_frame(geom, az_u)
                         nrows = [{"offset_ft": round(project_n(leg)[0]),
                                   "proximity": prox.check(leg, float(s["tvd"] or tvd_u))}

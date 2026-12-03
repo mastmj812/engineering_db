@@ -182,7 +182,7 @@ def flags(where: str, s: dict[str, Any] | None, *, source: str = "generate",
     out = []
     if source == "box" and s["would_cull"]:
         out.append(f"PDP proximity: {where} keeps BOX sticks, {len(s['would_cull'])} leg(s) of them inside the "
-                   f"envelope ({s['rule']}; nearest {s['would_cull'][0]['text']}) — flag only, kept sticks are never culled")
+                   f"envelope ({s['rule']}; nearest {s['would_cull'][0]['text']}) — flag only; set cull_box_pdp: true on the bench to drop them")
     elif s["would_cull"]:
         out.append(f"PDP proximity OVERRIDDEN (pdp_proximity: false): {where} keeps {len(s['would_cull'])} row(s) the rule "
                    f"would cull ({s['rule']}; nearest {s['would_cull'][0]['text']})")

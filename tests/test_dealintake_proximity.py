@@ -116,7 +116,7 @@ def test_summary_and_flags():
     off = proximity.summarize(rows, rows, enabled=False)
     assert off["n_culled"] == 0 and len(off["would_cull"]) == 1
     assert any("OVERRIDDEN" in f for f in proximity.flags("u1 WCB_1", off))
-    assert any("never culled" in f for f in proximity.flags("u1 WCB_1", off, source="box"))
+    assert any("cull_box_pdp: true" in f for f in proximity.flags("u1 WCB_1", off, source="box"))
     all_gone = proximity.summarize(rows[:1], [], enabled=True)
     assert any("every one of 1 rows culled" in f for f in proximity.flags("u1 WCB_1", all_gone))
     assert proximity.summarize([{"offset_ft": 0}], [], enabled=True) is None
@@ -302,3 +302,9 @@ def test_a_kept_box_bench_is_previewed_and_judged_on_its_own_sticks():
     gen = gunbarrel_preview(UNIT, 0.0, prop, {"WCA_1": {"evaluate": True, "why": "x"}}, g2, sticks, [], _Narvi(),
                             setback_ft=330, prox=prox, bench_opts={"WCA_1": {"spacing_ft": 1000.0, "winerack": False}})
     assert "never generated" in gen["planned"]["WCA_1"]["error"]
+    # reviewer `cull_box_pdp: true` (Michael 2026-12-03): the stick inside the envelope goes, the bench stays kept
+    cut = gunbarrel_preview(UNIT, 0.0, prop, {"WCA_2": {"evaluate": True, "why": "x"}}, g2, sticks, [], _Narvi(),
+                            setback_ft=330, prox=prox, bench_opts={"WCA_2": {"cull_box_pdp": True}})["planned"]["WCA_2"]
+    assert (cut["source"], cut["stick_ids"], cut["offsets_ft"], cut["n_generated"]) == ("box", [10000003], [2000], 2)
+    assert cut["proximity"]["n_culled"] == 1 and cut["proximity"]["would_cull"] == [] and len(cut["culled_wkt"]) == 1
+    assert cut["rules"] == ["1 of 2 BOX stick(s) culled by PDP proximity (reviewer cull_box_pdp)"]

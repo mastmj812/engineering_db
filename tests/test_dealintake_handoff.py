@@ -261,6 +261,11 @@ def test_a_kept_bench_is_sent_as_box_and_counted_by_its_sticks():
     assert u["expected"] == {"WCA_1": 2, "WCB_2": 2}
     assert u["box_benches"] == {"WCA_1": [10046716, 10046717]}
     assert handoff.PLANNED == ("generated", "box")                            # what narvi_saved counts as planned
+    assert u["body"]["culled_wells"] == []
+    # a BOX stick the reviewer's cull_box_pdp dropped is culled from narvi's adoption by its name
+    cut = {**kept, "locations": kept["locations"][:1], "box_culled": ["9042-WCA_1-02"]}
+    u2 = handoff.plan_unit(nv, _unit(), {"WCA_1": cut, "WCB_2": _ub([-440, 440], 12867.0, 880.0)}, 330.0)
+    assert u2["body"]["culled_wells"] == ["9042-WCA_1-02"] and u2["expected"]["WCA_1"] == 1
 
 
 def test_a_run_that_kept_novi_sticks_is_refused():
