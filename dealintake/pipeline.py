@@ -392,6 +392,11 @@ def gunbarrel_preview(
             rows, azimuth_deg, n_wells=opts.get("n_wells"), keep_side=opts.get("keep_side"),
             drop_rows={sd: opts[f"drop_{sd}_rows"] for sd in ("west", "east", "north", "south") if opts.get(f"drop_{sd}_rows")},
             min_leg_ft=min_leg_ft, cull_pdp=prox_enabled(opts))
+        if opts.get("well_type") == "uturn" and lg and not any((w.get("n_legs") or 1) > 1 for w in lg):
+            # narvi places singles, silently, when the leg-to-leg spacing is under its U-turn floor.
+            floor_note = (f"U-TURN NOT PLACED: narvi returned {len(lg)} single lateral(s) at {sp:,.0f} ft "
+                          "(under narvi's U-turn leg-to-leg floor)")
+            notes = [*notes, floor_note]
         planned[b] = {"tvd_ft": tvd, "tvd_source": "reviewer" if "tvd_ft" in opts else "local median",
                       "spacing_ft": sp, "spacing_source": sp_src,
                       "offsets_ft": [r["offset_ft"] for r in kept], "lateral_ft": [r["lateral_ft"] for r in kept],
@@ -590,17 +595,25 @@ def propose(
             # generate call.
             c0 = u.centroid
             az_deg, az_src = long_axis_azimuth(u), "unit long axis"
+            # Reviewer direction (benches.yaml unit `azimuth_deg`, Michael 2026-12-03): replaces the
+            # long axis for a unit it misreads — a square section, a strip crossed by its wells.
+            rv_az = (reviewed.get(pc["label"]) or {}).get("azimuth_deg") if reviewed else None
+            if rv_az is not None:
+                az_src = f"REVIEWER azimuth (unit long axis {az_deg:.1f}°)"
+                az_deg = float(rv_az)
+            az_base = az_src
             az = narvi.azimuth(u)
             grid_true = None
             if az.get("azimuth_deg") is not None:
                 grid_true = float(az["azimuth_deg"])                    # already a true bearing
                 d = axial_diff(grid_true, az_deg)
-                az_src = (f"unit long axis (neighborhood grid {grid_true:.1f}° true, "
+                az_src = (f"{az_base} (neighborhood grid {grid_true:.1f}° true, "
                           f"{'R ' + str(az.get('coherence')) + ', ' if az.get('confident') else 'not coherent, '}{d:.1f}° off)")
                 if az.get("confident") and d > float(cfg["alignment"]["grid_vs_long_axis_flag_deg"]):
                     out.setdefault("warnings", []).append(
-                        f"{pc['label']}: coherent neighborhood grid {grid_true:.1f}° (true) is {d:.1f}° off the unit long axis "
-                        f"{az_deg:.1f}° — planned at the long axis; reviewer confirms the development direction")
+                        f"{pc['label']}: coherent neighborhood grid {grid_true:.1f}° (true) is {d:.1f}° off the "
+                        + (f"REVIEWER azimuth {az_deg:.1f}° — planned at the reviewer's azimuth" if rv_az is not None else
+                           f"unit long axis {az_deg:.1f}° — planned at the long axis; reviewer confirms the development direction"))
             pl = planned_lateral(
                 u, az_deg,
                 setback_ft=float(cfg["planned_lateral"]["setback_ft"]),
@@ -1231,6 +1244,7 @@ def evaluate(
                          + "".join(f"; {b} " + ", ".join(f"{k} {v}" for k, v in o.items())
                                    for b, o in p.get("bench_opts", {}).items() if o)
                          + (f"; min leg {p['min_leg_ft']:,.0f} ft" if p.get("min_leg_ft") else "")
+                         + (f"; azimuth {p['azimuth_deg']:.1f}° (reviewer, not the long axis)" if p.get("azimuth_deg") is not None else "")
                          + (f"; anchor {p['anchor']}" if p.get("anchor") else "")
                          + (f"; heel/toe setback {p['end_setback_ft']:,.0f} ft" if p.get("end_setback_ft") is not None else "")
                          + (" (edited vs seed)" if p["edited"] else "")),
