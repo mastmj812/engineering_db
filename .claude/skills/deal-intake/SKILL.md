@@ -255,7 +255,10 @@ Writes `proposal.json`, `proposal.md`, `thresholds.snapshot.yaml`. Per unit:
   (where narvi hangs the rows — a LEASE-LINE anchor also runs the laterals
   parallel to that line, not the long axis; Michael 2026-10-22, RIP Harambe
   Boondoggle U-turns "anchor to east line", blob "centered" 3 wells =
-  `anchor: center` + `n_wells: 3`). `end_setback_ft` (unit
+  `anchor: center` + `n_wells: 3`). `azimuth_deg` (unit level, Michael
+  2026-12-03, Summit / Pecos Pride "east-west") = the planned bearing,
+  degrees TRUE, axial, in place of the unit long axis; re-run `propose`
+  after setting it. `end_setback_ft` (unit
   level, Michael 2026-12-01, Snare) = the HEEL / TOE setback when it differs
   from the 330-ft side setback (his narvi plans use 100 ft at the lateral
   ends): propose, evaluate and the handoff's narvi save all generate with it
@@ -780,12 +783,20 @@ Reviewer levers, all decision-logged or visible in the dossier:
   and sit 5.5 mi apart (caught by Michael 2026-09-28) — check geometry.
 - The planned-lateral chord estimate misreads odd-shaped units and units
   whose azimuth fell back to the long axis (VaULt 44-45 S2: 4,620 ft) —
-  correct it in `benches.yaml`; `propose` has no azimuth override. Since
+  correct it in `benches.yaml`. Unit key `azimuth_deg` (2026-12-03, Summit /
+  Pecos Pride: a square section whose every offset runs E-W) sets the planned
+  bearing — TRUE compass degrees, axial; re-run `propose` after setting it
+  (chord, preview and gunbarrel frame all follow), then fix
+  `planned_lateral_ft` to the new chord. Since
   2026-09-26 the plan is the unit long axis and the grid is advisory; the
   runner still does NOT read the in-unit PDP azimuth. When a unit's PDP run
   against its long axis (VaULt 36-37-38: one 70° well under a 162° plan;
   25-26-27: 55/70° and 158/162° mixed), show Michael the numbers and take
   his azimuth.
+- narvi places U-turns only at leg-to-leg spacing at or above its floor
+  (`uturn_min_leg_to_leg_ft`); below it a `well_type: uturn` bench comes back
+  as singles. `propose` flags it ("U-TURN NOT PLACED") and does not override
+  the floor (Pecos Pride, 918 ft, 2026-12-03).
 - A bench's planned-stack TVD can rest on one well (thin control) — it is
   printed in the proposal; say so when it happens.
 - `pdp_support_for_geom` is live while `intel_pdp_support` is quarterly —

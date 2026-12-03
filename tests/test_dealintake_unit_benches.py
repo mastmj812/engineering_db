@@ -99,7 +99,7 @@ def test_benches_yaml_round_trip_and_reviewer_edit(tmp_path):
     plan = unit_benches.read(tmp_path, prop)
     assert plan["u1"] == {"benches": ["WCB_1"], "planned_lateral_ft": 9912.0, "seed_benches": ["WCB_1"], "edited": False,
                           "bench_opts": {"WCB_1": {}}, "min_leg_ft": None, "anchor": None,
-                          "end_setback_ft": None}
+                          "end_setback_ft": None, "azimuth_deg": None}
 
     text = (tmp_path / unit_benches.FILENAME).read_text(encoding="utf-8")
     text = text.replace("WCA_1:  {evaluate: false", "WCA_1:  {evaluate: true ").replace(
@@ -204,7 +204,7 @@ def test_reviewed_benches_reads_the_reviewer_file(tmp_path):
     prop = _prop()
     (tmp_path / unit_benches.FILENAME).write_text(unit_benches.render(prop), encoding="utf-8")
     assert unit_benches.reviewed_benches(tmp_path) == {"u1": {"benches": ["WCB_1"], "bench_opts": {"WCB_1": {}}, "min_leg_ft": None,
-                                                              "anchor": None, "end_setback_ft": None}}
+                                                              "anchor": None, "end_setback_ft": None, "azimuth_deg": None}}
 
 
 def test_reviewer_bench_options_round_trip(tmp_path):
@@ -316,3 +316,18 @@ def test_reviewer_pattern_overrides_novi_location_source():
     assert location_source(novi, {"role": "upside"}) is novi           # role is not a pattern
     gen = {"source": "generate", "reason": "no BOX stick inside"}
     assert location_source(gen, {"n_wells": 4}) is gen
+
+
+def test_unit_azimuth_reviewer_key(tmp_path):
+    """Unit-level `azimuth_deg` (Michael 2026-12-03, Summit / Pecos Pride): the reviewer's development
+    direction replaces the long axis; axial, folded to [0, 180); it marks the unit edited."""
+    prop = _prop()
+    text = unit_benches.render(prop).replace("    benches:", "    azimuth_deg: 270\n    benches:", 1)
+    (tmp_path / unit_benches.FILENAME).write_text(text, encoding="utf-8")
+    plan = unit_benches.read(tmp_path, prop)
+    assert plan["u1"]["azimuth_deg"] == 90.0 and plan["u1"]["edited"] is True
+    assert unit_benches.reviewed_benches(tmp_path)["u1"]["azimuth_deg"] == 90.0
+    assert unit_benches.unit_azimuth({}, "u1") is None
+    for bad in (True, "east", -5, 400):
+        with pytest.raises(ValueError, match="azimuth_deg"):
+            unit_benches.unit_azimuth({"azimuth_deg": bad}, "u1")

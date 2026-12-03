@@ -136,6 +136,7 @@ def read(run_dir: Path, prop: dict[str, Any]) -> dict[str, dict[str, Any]]:
             raise ValueError(f"{FILENAME}: {label}.min_leg_ft must be a positive number, got {min_leg!r}")
         anchor = unit_anchor(row, label)
         end_sb = unit_end_setback(row, label)
+        az = unit_azimuth(row, label)
         leads = [b for b, o in opts.items() if o.get("stagger_lead")]
         if len(leads) > 1:
             raise ValueError(f"{FILENAME}: {label} names {len(leads)} stagger_lead benches {leads} — at most one")
@@ -143,10 +144,10 @@ def read(run_dir: Path, prop: dict[str, Any]) -> dict[str, dict[str, Any]]:
         out[label] = {
             "benches": benches, "planned_lateral_ft": float(ll), "seed_benches": seed,
             "bench_opts": opts, "min_leg_ft": None if min_leg is None else float(min_leg), "anchor": anchor,
-            "end_setback_ft": end_sb,
+            "end_setback_ft": end_sb, "azimuth_deg": az,
             "edited": (sorted(benches) != sorted(seed) or round(float(ll)) != round(u["planned_lateral"]["median_ft"])
                        or any(opts[b] for b in opts) or min_leg is not None or anchor is not None
-                       or end_sb is not None),
+                       or end_sb is not None or az is not None),
         }
     return out
 
@@ -166,6 +167,22 @@ def unit_anchor(row: dict[str, Any], label: str) -> str | None:
     if a is not None and a not in ANCHORS:
         raise ValueError(f"{FILENAME}: {label}.anchor must be one of {ANCHORS}, got {a!r}")
     return a
+
+
+def unit_azimuth(row: dict[str, Any], label: str) -> float | None:
+    """Unit-level `azimuth_deg` (Michael 2026-12-03, Summit / Pecos Pride): the reviewer's
+    development direction, a TRUE compass bearing, axial — folded to [0, 180). For a unit whose
+    long axis is not the development direction: a square section (no real long axis) under an
+    east-west offset grid, or a strip unit crossed by its wells. Absent = the unit's long axis.
+    Read by `propose` on a RE-run (the file exists only after the first one): the planned chord,
+    Gate 2, PDP proximity, the gunbarrel frame and every later stage follow it. Correct
+    `planned_lateral_ft` beside it — the yaml value wins over the recomputed chord."""
+    v = row.get("azimuth_deg")
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 360:
+        raise ValueError(f"{FILENAME}: {label}.azimuth_deg must be a compass bearing 0-360 (deg true), got {v!r}")
+    return float(v) % 180.0
 
 
 def unit_end_setback(row: dict[str, Any], label: str) -> float | None:
@@ -342,5 +359,6 @@ def reviewed_benches(run_dir: Path) -> dict[str, dict[str, Any]]:
               if isinstance(v, dict) and v.get("evaluate") is True}
         out[label] = {"benches": list(on), "bench_opts": on,
                       "min_leg_ft": None if row.get("min_leg_ft") is None else float(row["min_leg_ft"]),
-                      "anchor": unit_anchor(row, label), "end_setback_ft": unit_end_setback(row, label)}
+                      "anchor": unit_anchor(row, label), "end_setback_ft": unit_end_setback(row, label),
+                      "azimuth_deg": unit_azimuth(row, label)}
     return out
