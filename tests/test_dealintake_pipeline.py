@@ -485,6 +485,10 @@ def test_curve_labels_and_cohort_rows():
     units3 = [sq("a", -103.5, 32.0, "1-12"), sq("b", -103.5, 32.1, "2-47"), sq("c", -103.5, 31.5, "4-5")]
     assert curve_labels("WCB_2", {"tc_groups": [{"units": [u]} for u in "abc"]}, units3) == [
         "WCB_2_1-12", "WCB_2_2-47", "WCB_2_S"]
+    # a fallback name over the 26-character Blue Ox tab limit keeps the DSU name's leading token (Summit 2026-12-03)
+    long3 = [sq("a", -103.5, 32.0, "232558 MATADOR RESOURCES"), sq("b", -103.5, 32.1, "10363 DEVON"), sq("c", -103.5, 31.5, "4-5")]
+    assert curve_labels("BS1_S", {"tc_groups": [{"units": [u]} for u in "abc"]}, long3) == [
+        "BS1_S_232558", "BS1_S_10363DEVON", "BS1_S_S"]
     wells = [
         {"api10": "2", "well_name": "FAR 2H", "operator": "Op", "first_production_date": "2024-07-01", "lateral_length_ft": 10000.0,
          "unit": "u1", "unit_dist_ft": 10560.0, "dist_ft": 5.0, "anduin_oil_eur_per_1000ft": 50000.0, "bench": "BS3_C",

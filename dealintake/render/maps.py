@@ -56,6 +56,9 @@ def _safe(s: str) -> str:
     return s.replace(",", "").replace(" @ ", "_").replace(" ", "")
 
 
+ZONE_NAME_MAX = 26     # Blue Ox workbook tab limit (handoff.plan refuses longer zone names)
+
+
 def curve_labels(key: str, B: dict[str, Any], units: list[dict[str, Any]] | None = None) -> list[str]:
     """A short NAME per TC group, in group order — no spaces, no letter suffixes
     (Michael 2026-10-08: `WCB_2_SE` socializes; `WCB_2-A` confuses). One group:
@@ -63,7 +66,10 @@ def curve_labels(key: str, B: dict[str, Any], units: list[dict[str, Any]] | None
     centroid from the centroid of all the bench's grouped units, on the coarsest
     rose (4- then 8-point) that names every group uniquely. Groups that still
     collide (interleaved units) — or a call without unit geometry — fall back to
-    `<bench>_<first DSU name>`; the map colour stays the cross-reference."""
+    `<bench>_<first DSU name>`; the map colour stays the cross-reference. A
+    fallback name longer than the Blue Ox tab limit (26 characters) is cut to the
+    DSU name's leading token (`232558 MATADOR RESOURCES` -> `<bench>_232558`),
+    then to 26 characters (Summit 2026-12-03: the handoff refused two such names)."""
     groups = B.get("tc_groups") or []
     base = _safe(key)
     if len(groups) <= 1:
@@ -72,7 +78,11 @@ def curve_labels(key: str, B: dict[str, Any], units: list[dict[str, Any]] | None
 
     def dsu(G: dict[str, Any]) -> str:
         u = geom.get(G["units"][0]) or {}
-        return f"{base}_{_safe(u.get('dsu_name') or G['units'][0])}"
+        raw = str(u.get("dsu_name") or G["units"][0])
+        name = f"{base}_{_safe(raw)}"
+        if len(name) > ZONE_NAME_MAX and raw.split():
+            name = f"{base}_{_safe(raw.split()[0])}"
+        return name[:ZONE_NAME_MAX]
 
     if not all(lab in geom for G in groups for lab in G["units"]):
         return [dsu(G) for G in groups]
