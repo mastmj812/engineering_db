@@ -331,3 +331,10 @@ def test_unit_azimuth_reviewer_key(tmp_path):
     for bad in (True, "east", -5, 400):
         with pytest.raises(ValueError, match="azimuth_deg"):
             unit_benches.unit_azimuth({"azimuth_deg": bad}, "u1")
+
+
+def test_cull_box_pdp_is_a_bench_flag():
+    from dealintake.unit_benches import bench_options
+    assert bench_options({"cull_box_pdp": True}, "u.WCB_2") == {"cull_box_pdp": True}
+    with pytest.raises(ValueError, match="cull_box_pdp"):
+        bench_options({"cull_box_pdp": "yes"}, "u.WCB_2")

@@ -209,7 +209,8 @@ Writes `proposal.json`, `proposal.md`, `thresholds.snapshot.yaml`. Per unit:
   distance — 375 ft / 1,000 ft) in amber; the bench table has a "PDP
   proximity" column; near-misses, permit-TVD producers (round-100 TVD, rule
   10: flagged, never culled) and all-culled benches go to "Needs a look".
-  Benches that keep BOX sticks are flagged, never culled and never seeded
+  Benches that keep BOX sticks are flagged (culled per stick only on the
+  reviewer's `cull_box_pdp: true`) and never seeded
   off: the rule is read on the kept sticks themselves, at their own depth, and
   the legs inside an envelope are listed in the bench's why (Starlight 215-216:
   the seed had judged a generated row at the local median depth and turned
@@ -255,7 +256,12 @@ Writes `proposal.json`, `proposal.md`, `thresholds.snapshot.yaml`. Per unit:
   (where narvi hangs the rows — a LEASE-LINE anchor also runs the laterals
   parallel to that line, not the long axis; Michael 2026-10-22, RIP Harambe
   Boondoggle U-turns "anchor to east line", blob "centered" 3 wells =
-  `anchor: center` + `n_wells: 3`). `azimuth_deg` (unit level, Michael
+  `anchor: center` + `n_wells: 3`). `cull_box_pdp: true` (per bench,
+  Michael 2026-12-03, Summit: "cull BOX sticks inside a producer's
+  envelope") = on a bench that KEEPS BOX sticks, drop each stick inside a
+  producer's depletion envelope and keep the rest; default is flag only.
+  The handoff culls the same sticks from narvi's adoption by name.
+  `azimuth_deg` (unit level, Michael
   2026-12-03, Summit / Pecos Pride "east-west") = the planned bearing,
   degrees TRUE, axial, in place of the unit long axis; re-run `propose`
   after setting it. `end_setback_ft` (unit

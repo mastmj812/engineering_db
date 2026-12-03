@@ -212,7 +212,10 @@ def plan_unit(
     body = {
         **scenario_key(label), "name": label, "parcel": unit["geometry"],   # what evaluate generated on
         "bench_sources": {**{b: "generate" for b in gen}, **{b: "box" for b in kept}},
-        "categories": NARVI_CATEGORIES, "culled_wells": sorted(culled), "category_overrides": {},
+        # kept benches: the BOX sticks the reviewer's cull_box_pdp dropped are culled from narvi's adoption by name
+        "categories": NARVI_CATEGORIES,
+        "culled_wells": sorted({*culled, *(n for UB in kept.values() for n in UB.get("box_culled") or [])}),
+        "category_overrides": {},
         "params": params, "zones": zones, "source_azimuth": False,
         "deal_terms": {
             "min_depth_ft": win[0], "max_depth_ft": win[1],

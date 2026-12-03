@@ -218,6 +218,10 @@ def bench_options(v: dict[str, Any], where: str) -> dict[str, Any]:
       pdp_proximity   DEFAULT true (config v14): generated rows inside an existing
                       producer's depletion envelope (pdp_proximity: in thresholds.yaml)
                       are culled. false = keep them — a reviewer call, decision-logged.
+      cull_box_pdp    DEFAULT false (Michael 2026-12-03, Summit): on a bench that KEEPS
+                      BOX sticks, true drops each stick that sits inside a producer's
+                      depletion envelope (the same rule a generated row is culled by);
+                      the bench's other sticks stay. Without it a kept stick is only flagged.
       pdp_proximity_ignore  [api10, ...] — producers the reviewer exempts from the
                       cull (the rest still cull); their would-be culls are listed
       well_type       single (default) | uturn — narvi U-turns: two legs per well,
@@ -260,7 +264,7 @@ def bench_options(v: dict[str, Any], where: str) -> dict[str, Any]:
         if v["role"] not in ROLES:
             raise ValueError(f"{FILENAME}: {where}.role must be one of {ROLES}, got {v['role']!r}")
         out["role"] = v["role"]
-    for k in ("winerack", "pdp_proximity", "stagger_lead"):
+    for k in ("winerack", "pdp_proximity", "stagger_lead", "cull_box_pdp"):
         if v.get(k) is not None:
             if not isinstance(v[k], bool):
                 raise ValueError(f"{FILENAME}: {where}.{k} must be true or false, got {v[k]!r}")
