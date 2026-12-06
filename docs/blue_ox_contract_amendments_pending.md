@@ -425,7 +425,60 @@ ratio water.
 
 ---
 
-*Column/sheet/key names in §6–§14 are final once the first workbook carrying
+## 15. Engineering drop v2 — `<Deal>_eng.gpkg`, as built — **NEW (2026-12-05)** (agreed with S. Murray; acceptance tie-out pending)
+
+Steven proposed the v2 handoff after Summit (`<Deal>_land.gpkg` → `<Deal>_eng.gpkg`
+→ BOX-II; his `engineering_drop_contract.md` §5, schema 2.0.0) and accepted
+every item of our review on 2026-12-05. anduin now writes the file directly
+(`exports/blueox_gpkg.py`, pure builder; `POST /api/deals/{id}/blueox-export.gpkg`).
+This entry records how our side fills it. **The v1 workbook is unchanged and
+stays the governing drop** until Steven's acceptance tie-out on a Summit re-cut
+passes and Michael says v2 is the format of record.
+
+- **Since:** permiantypecurve #105. No v2 file has been sent yet.
+- **What — same content, new container:** the file is built from the same
+  assembled drop as the workbook (same curves, inventory, analogs, history,
+  frames, Novi comparison) and passes the v1 gates first; only the Excel naming
+  rules (reserved stems, tab grammar) are skipped. On Summit the two carry
+  identical curve months (largest difference 5e-12).
+- **What — `unit_id`:** Land's canonical id, taken from the `units` layer of the
+  `<Deal>_land.gpkg` stored on the anduin deal. Each of our units (one narvi
+  scenario) is matched to Land's polygon by outline overlap, intersection over
+  union ≥ 0.90; a unit that does not match is refused unless the engineer states
+  its `unit_id`. Never derived from a name. The file cannot be built without
+  Land's package.
+- **What — `plan_id`:** the narvi `scenario_id`, always (never `default`).
+  Alternative plans of one unit are separate scenarios, so `(unit_id, plan_id)`
+  is unique.
+- **What — `curve_catalog.basin` / `bench`:** bench = the zone's mapped
+  `formation_blueox` bench; a zone that maps several benches must state one.
+  Basin = Land's `units.basin` of the units the zone's locations sit in; a zone
+  with no location takes the strict-majority basin of its analog wells. A zone
+  whose locations fall in two basins is refused.
+- **What — `context_wells`:** existing producers carry `well_name`, `operator`,
+  `first_prod_date` and surface coordinates from the warehouse (blank in the
+  2026-12-05 sign-off example, which was converted from a v1 workbook).
+- **What — manifest:** `deal_codename` and the file name follow Land's
+  `package_meta.deal_codename` when the package states one (`Summit_eng.gpkg`),
+  else the drop config's codename. `governing_export` names the `.gpkg` and its
+  export date.
+- **Not yet emitted:** `pdp_forecast_catalog` / `pdp_forecast_monthly` are
+  written empty (PDP forecasts are the next build step). There is no
+  per-location risk factor column in schema 2.0.0.
+- **Limits on our side:** zone names keep the 26-character cap while one saved
+  config feeds both formats. The export date is the UTC date, as in v1. A v2
+  export is not written to anduin's export log, so "Notify Blue Ox" still names
+  the workbook.
+- **Open with Steven:** his validator's `--nomenclature` option expects one
+  sheet per basin, but the shipped `nomenclature.xlsx` has one sheet with basins
+  as columns, so it rejects his own example; without the flag both files pass.
+  `VALID_BASINS` is `delaware` + `midland` only (no CBP).
+- **Loader impact:** none for v1. For v2, his reader (`eng_drop_v2.py`) accepts
+  the Summit file built this way (exit 0, 44 curves, 121 locations).
+
+---
+
+*Column/sheet/key names in §6–§15 are final once the first workbook or `.gpkg` carrying
 them ships; any rename during implementation updates this file in the same
 commit.*
 
