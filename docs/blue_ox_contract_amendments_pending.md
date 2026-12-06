@@ -462,9 +462,35 @@ passes and Michael says v2 is the format of record.
   `package_meta.deal_codename` when the package states one (`Summit_eng.gpkg`),
   else the drop config's codename. `governing_export` names the `.gpkg` and its
   export date.
-- **Not yet emitted:** `pdp_forecast_catalog` / `pdp_forecast_monthly` are
-  written empty (PDP forecasts are the next build step). There is no
-  per-location risk factor column in schema 2.0.0.
+- **What — PDP forecasts (`pdp_forecast_catalog` / `pdp_forecast_monthly`):**
+  filled only when the engineer includes them at export, from the deal's PDP-tab
+  forecasts (seller VDR daily data, the §12 method). Without that choice both
+  tables are written empty.
+  - Forecast months only. Month 1 (`forecast_start_month`) is the first full
+    calendar month after each well's last reported day, so start months can
+    differ between wells; the days between the last report and month 1 are not
+    in the file. Seller actuals are never written and no effective date is
+    needed.
+  - Length runs through the month of the well's technical horizon (first
+    production + 50 years, no economic limit), capped at 600 months.
+  - Volumes are calendar-month gross 8/8ths: producing-day model rate × per-well
+    uptime, so `downtime_applied = 1` on every row. `volume_source =
+    seller_daily`. `ngl_bbl = 0.0`. `water_bbl` is the seller-measured-water
+    forecast, NULL when a well has none.
+  - `eur_oil_bbl` / `eur_gas_mcf` = the sum of the months written (remaining,
+    not lifetime), so the tie is exact.
+  - `status`: `shut_in` = no producing day in the trailing 365 days (zero
+    forecast); `pdnp` = the seller's 2PDNP category; else `producing`.
+    `inactive` is never emitted.
+  - `basin` / `bench` are the warehouse's `formation_blueox` tags; `unit_id` and
+    gunbarrel offsets are filled only for wells the drop also carries as context.
+  - Manifest keys: `pdp_forecast_wells`, `pdp_forecast_source`,
+    `pdp_forecast_method`, `pdp_volume_basis`, `pdp_water_basis`,
+    `pdp_data_through`, `pdp_review_status`, `pdp_shut_in_wells`, `pdp_streams`.
+- **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
+  writer refuses them) and any PDP forecast from public monthly data (no such
+  method of record exists; a deal without a seller data room carries no PDP
+  rows). There is no per-location risk factor column in schema 2.0.0.
 - **Limits on our side:** zone names keep the 26-character cap while one saved
   config feeds both formats. The export date is the UTC date, as in v1. A v2
   export is not written to anduin's export log, so "Notify Blue Ox" still names
