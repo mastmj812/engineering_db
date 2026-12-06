@@ -487,10 +487,41 @@ passes and Michael says v2 is the format of record.
   - Manifest keys: `pdp_forecast_wells`, `pdp_forecast_source`,
     `pdp_forecast_method`, `pdp_volume_basis`, `pdp_water_basis`,
     `pdp_data_through`, `pdp_review_status`, `pdp_shut_in_wells`, `pdp_streams`.
+- **What — PDP forecasts from public monthly data (`volume_source =
+  public_monthly`) — NEW (2026-12-05, permiantypecurve #106):** for wells with
+  no seller daily data. A well forecast from seller daily data always wins; the
+  two kinds can sit in one file (each row states its own `volume_source`).
+  - Scope: the wells in Land's `well_interests`. Every one gets a forecast or a
+    recorded reason; the reasons stay on our side (the review table), and the
+    receiver's own unforecasted-wells audit lists the same wells.
+  - Method: the standard monthly fit per stream (calendar-day rates, each
+    stream on its own peak) scaled so the model matches the reported volume of
+    the trailing 6 reported months. `downtime_applied = 1` (down months are in
+    the level; no uptime factor).
+  - A portfolio method. On a 12-month hold-out of 374 Summit interest wells it
+    is −2.5 % gross and −0.1 % NRI-weighted in total, with per-well predicted ÷
+    actual running 0.58–1.56 (P10–P90). The un-anchored fit over-predicts by
+    17 % gross, which is why it is not used.
+  - Month 1 = the month after the well's last reported month; exact monthly
+    integrals through first production + 50 years, capped at 600 months.
+  - `status`: `shut_in` = no oil or gas in the trailing 12 reported months
+    (zero forecast); `inactive` = no report in more than 6 months (zero
+    forecast); else `producing`.
+  - `water_bbl`: forecast only where water is measured. Texas wells carry
+    vendor-allocated water and have NULL.
+  - Not forecast: wells with fewer than 12 producing months, wells still within
+    6 months of their peak, DUCs, plugged wells, wells outside delaware /
+    midland, and interest wells that are not producing wells in the warehouse
+    (permits).
+  - Manifest keys: `pdp_monthly_wells`, `pdp_monthly_source`,
+    `pdp_monthly_method`, `pdp_monthly_volume_basis`, `pdp_monthly_water_basis`,
+    `pdp_monthly_data_through`, `pdp_monthly_zero_forecast_wells`,
+    `pdp_monthly_interest_wells_not_forecast`, `pdp_monthly_review_status`.
+    `pdp_forecast_wells` is the total across both kinds; `pdp_daily_wells` is
+    added when daily forecasts are present.
 - **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
-  writer refuses them) and any PDP forecast from public monthly data (no such
-  method of record exists; a deal without a seller data room carries no PDP
-  rows). There is no per-location risk factor column in schema 2.0.0.
+  writer refuses them). There is no per-location risk factor column in schema
+  2.0.0.
 - **Limits on our side:** zone names keep the 26-character cap while one saved
   config feeds both formats. The export date is the UTC date, as in v1. A v2
   export is not written to anduin's export log, so "Notify Blue Ox" still names
