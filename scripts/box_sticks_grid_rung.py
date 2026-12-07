@@ -66,7 +66,7 @@ def cmd_score(cache: Path, out: Path, basin: str = gr.BASIN) -> dict:
     d = p0.pull(cache)
     ev = p0.evidence(d["wells"], d["rule"]).merge(pd.read_pickle(cache / "p2a_screen.pkl"), on="api10", how="left")
     ev = ev[ev["screen"] == "keep"].reset_index(drop=True)
-    table = gr.BASINS.get(basin) or {"midland": gr.MIDLAND_TABLE}[basin]            # a table can be scored without being applied
+    table = {"midland": gr.MIDLAND_TABLE}.get(basin) or gr.BASINS[basin]            # the Midland is scored on its FULL table; only its WCD rung is applied
     sample = {"delaware": gr.sampler, "midland": gr.midland_sampler}[basin]()
     if sample is None:
         raise SystemExit(f"grid files not available for {basin}")
