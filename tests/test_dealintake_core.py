@@ -104,7 +104,17 @@ def test_stick_relation_three_way():
     assert stick_relation(line_ft((2000, 100), (2000, 10460)), unit) == "inside"
     assert stick_relation(line_ft((2000, -3000), (2000, 5000)), unit) == "crossing"
     assert stick_relation(line_ft((6000, 100), (6000, 10460)), unit) == "outside"  # next DSU east
-    assert stick_relation(line_ft((5300, 100), (5300, 10460)), unit) == "inside"   # 20 ft out: slack
+    # a neighbour's lease-line stick: 10 ft outside the east line, 0 % inside (Summit MVDR 12978).
+    # The 50-ft tolerance forgives noise on a stick that is in the unit; it does not adopt this one.
+    assert stick_relation(line_ft((5290, 100), (5290, 10460)), unit) == "outside"
+    # the same stick 10 ft INSIDE the line belongs to the unit
+    assert stick_relation(line_ft((5270, 100), (5270, 10460)), unit) == "inside"
+    # mostly inside with a toe poking 40 ft past the end: still inside (digitizing slack)
+    assert stick_relation(line_ft((2000, -40), (2000, 10460)), unit) == "inside"
+    # Was "inside" (20 ft out: slack) until 2026-12-07. A stick running its whole length
+    # outside the line has 0 % in the unit: narvi (>= 30 % overlap) never adopts it, so the
+    # dossier must not count it either.
+    assert stick_relation(line_ft((5300, 100), (5300, 10460)), unit) == "outside"
     assert stick_relation(line_ft((5310, -9000), (5310, 20000)), unit) == "outside"  # grazes only
 
 
