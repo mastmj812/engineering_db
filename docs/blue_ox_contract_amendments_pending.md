@@ -425,7 +425,135 @@ ratio water.
 
 ---
 
-*Column/sheet/key names in §6–§14 are final once the first workbook carrying
+## 15. Engineering drop v2 — `<Deal>_eng.gpkg`, as built — **NEW (2026-12-05)** (agreed with S. Murray; acceptance tie-out pending)
+
+Steven proposed the v2 handoff after Summit (`<Deal>_land.gpkg` → `<Deal>_eng.gpkg`
+→ BOX-II; his `engineering_drop_contract.md` §5, schema 2.0.0) and accepted
+every item of our review on 2026-12-05. anduin now writes the file directly
+(`exports/blueox_gpkg.py`, pure builder; `POST /api/deals/{id}/blueox-export.gpkg`).
+This entry records how our side fills it. **The v1 workbook is unchanged and
+stays the governing drop** until Steven's acceptance tie-out on a Summit re-cut
+passes and Michael says v2 is the format of record.
+
+- **Since:** permiantypecurve #105. No v2 file has been sent yet.
+- **What — same content, new container:** the file is built from the same
+  assembled drop as the workbook (same curves, inventory, analogs, history,
+  frames, Novi comparison) and passes the v1 gates first; only the Excel naming
+  rules (reserved stems, tab grammar) are skipped. On Summit the two carry
+  identical curve months (largest difference 5e-12).
+- **What — `unit_id`:** Land's canonical id, taken from the `units` layer of the
+  `<Deal>_land.gpkg` stored on the anduin deal. Each of our units (one narvi
+  scenario) is matched to Land's polygon by outline overlap, intersection over
+  union ≥ 0.90; a unit that does not match is refused unless the engineer states
+  its `unit_id`. Never derived from a name. The file cannot be built without
+  Land's package.
+- **What — `plan_id`:** the narvi `scenario_id`, always (never `default`).
+  Alternative plans of one unit are separate scenarios, so `(unit_id, plan_id)`
+  is unique.
+- **What — `curve_catalog.basin` / `bench`:** bench = the zone's mapped
+  `formation_blueox` bench; a zone that maps several benches must state one.
+  Basin = Land's `units.basin` of the units the zone's locations sit in; a zone
+  with no location takes the strict-majority basin of its analog wells. A zone
+  whose locations fall in two basins is refused.
+- **What — `context_wells`:** existing producers carry `well_name`, `operator`,
+  `first_prod_date` and surface coordinates from the warehouse (blank in the
+  2026-12-05 sign-off example, which was converted from a v1 workbook).
+- **What — manifest:** `deal_codename` and the file name follow Land's
+  `package_meta.deal_codename` when the package states one (`Summit_eng.gpkg`),
+  else the drop config's codename. `governing_export` names the `.gpkg` and its
+  export date.
+- **What — PDP forecasts (`pdp_forecast_catalog` / `pdp_forecast_monthly`):**
+  filled only when the engineer includes them at export, from the deal's PDP-tab
+  forecasts (seller VDR daily data, the §12 method). Without that choice both
+  tables are written empty.
+  - Forecast months only. Month 1 (`forecast_start_month`) is the first full
+    calendar month after each well's last reported day, so start months can
+    differ between wells; the days between the last report and month 1 are not
+    in the file. Seller actuals are never written and no effective date is
+    needed.
+  - Length runs through the month of the well's technical horizon (first
+    production + 50 years, no economic limit), capped at 600 months.
+  - Volumes are calendar-month gross 8/8ths: producing-day model rate × per-well
+    uptime, so `downtime_applied = 1` on every row. `volume_source =
+    seller_daily`. `ngl_bbl = 0.0`. `water_bbl` is the seller-measured-water
+    forecast, NULL when a well has none.
+  - `eur_oil_bbl` / `eur_gas_mcf` = the sum of the months written (remaining,
+    not lifetime), so the tie is exact.
+  - `status`: `shut_in` = no producing day in the trailing 365 days (zero
+    forecast); `pdnp` = the seller's 2PDNP category; else `producing`.
+    `inactive` is never emitted.
+  - `basin` / `bench` are the warehouse's `formation_blueox` tags; `unit_id` and
+    gunbarrel offsets are filled only for wells the drop also carries as context.
+  - Manifest keys: `pdp_forecast_wells`, `pdp_forecast_source`,
+    `pdp_forecast_method`, `pdp_volume_basis`, `pdp_water_basis`,
+    `pdp_data_through`, `pdp_review_status`, `pdp_shut_in_wells`, `pdp_streams`.
+- **What — PDP forecasts from public monthly data (`volume_source =
+  public_monthly`) — NEW (2026-12-05, permiantypecurve #106):** for wells with
+  no seller daily data. A well forecast from seller daily data always wins; the
+  two kinds can sit in one file (each row states its own `volume_source`).
+  - Scope: the wells in Land's `well_interests`. Every one gets a forecast or a
+    recorded reason; the reasons stay on our side (the review table), and the
+    receiver's own unforecasted-wells audit lists the same wells.
+  - Method: the standard monthly fit per stream (calendar-day rates, each
+    stream on its own peak) scaled so the model matches the reported volume of
+    the trailing 6 reported months. `downtime_applied = 1` (down months are in
+    the level; no uptime factor).
+  - A portfolio method. On a 12-month hold-out of 374 Summit interest wells it
+    is −2.5 % gross and −0.1 % NRI-weighted in total, with per-well predicted ÷
+    actual running 0.58–1.56 (P10–P90). The un-anchored fit over-predicts by
+    17 % gross, which is why it is not used.
+  - Month 1 = the month after the well's last reported month; exact monthly
+    integrals through first production + 50 years, capped at 600 months.
+  - `status`: `shut_in` = no oil or gas in the trailing 12 reported months
+    (zero forecast); `inactive` = no report in more than 6 months (zero
+    forecast); else `producing`.
+  - `water_bbl`: forecast only where water is measured. Texas wells carry
+    vendor-allocated water and have NULL.
+  - Not forecast: wells with fewer than 12 producing months, wells still within
+    6 months of their peak, DUCs, plugged wells, wells outside delaware /
+    midland, and interest wells that are not producing wells in the warehouse
+    (permits).
+  - Manifest keys: `pdp_monthly_wells`, `pdp_monthly_source`,
+    `pdp_monthly_method`, `pdp_monthly_volume_basis`, `pdp_monthly_water_basis`,
+    `pdp_monthly_data_through`, `pdp_monthly_zero_forecast_wells`,
+    `pdp_monthly_interest_wells_not_forecast`, `pdp_monthly_review_status`.
+    `pdp_forecast_wells` is the total across both kinds; `pdp_daily_wells` is
+    added when daily forecasts are present.
+  - Engineer review (2026-12-07, anduin PDP tab, source "Public monthly"): a
+    stream may carry engineer-set parameters instead of the anchored fit (qi =
+    the calendar-day rate at its anchor month, no anchor ratio, zero before the
+    anchor, so a future anchor is a restart), and a well may be left out of the
+    file by the engineer. A left-out well has no row, so the receiver does not
+    value it; it shows in the receiver's unforecasted-wells audit like any
+    other interest well without a forecast. No column or key changes:
+    `pdp_monthly_review_status` reads "machine forecast, not reviewed per
+    well" on an untouched run, otherwise "N of M wells signed off by the
+    engineer; K with engineer-set parameters on at least one stream (no anchor
+    ratio); X forecast wells left out by the engineer; the rest are machine
+    forecasts". `pdp_monthly_wells` counts the wells written.
+    The same engineer-set parameters may stand in for a well the method does
+    not forecast because it has fewer than 12 producing months or is still
+    within 6 months of its peak (2026-12-07): such a well is then written as
+    `producing` with `volume_source = public_monthly` like any other, and it
+    counts in the "engineer-set parameters" figure above. Permits, DUCs,
+    plugged and out-of-basin wells are still never written.
+- **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
+  writer refuses them). There is no per-location risk factor column in schema
+  2.0.0.
+- **Limits on our side:** zone names keep the 26-character cap while one saved
+  config feeds both formats. The export date is the UTC date, as in v1. A v2
+  export is not written to anduin's export log, so "Notify Blue Ox" still names
+  the workbook.
+- **Open with Steven:** his validator's `--nomenclature` option expects one
+  sheet per basin, but the shipped `nomenclature.xlsx` has one sheet with basins
+  as columns, so it rejects his own example; without the flag both files pass.
+  `VALID_BASINS` is `delaware` + `midland` only (no CBP).
+- **Loader impact:** none for v1. For v2, his reader (`eng_drop_v2.py`) accepts
+  the Summit file built this way (exit 0, 44 curves, 121 locations).
+
+---
+
+*Column/sheet/key names in §6–§15 are final once the first workbook or `.gpkg` carrying
 them ships; any rename during implementation updates this file in the same
 commit.*
 
