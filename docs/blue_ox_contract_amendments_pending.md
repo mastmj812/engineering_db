@@ -519,6 +519,18 @@ passes and Michael says v2 is the format of record.
     `pdp_monthly_interest_wells_not_forecast`, `pdp_monthly_review_status`.
     `pdp_forecast_wells` is the total across both kinds; `pdp_daily_wells` is
     added when daily forecasts are present.
+  - Engineer review (2026-12-07, anduin PDP tab, source "Public monthly"): a
+    stream may carry engineer-set parameters instead of the anchored fit (qi =
+    the calendar-day rate at its anchor month, no anchor ratio, zero before the
+    anchor, so a future anchor is a restart), and a well may be left out of the
+    file by the engineer. A left-out well has no row, so the receiver does not
+    value it; it shows in the receiver's unforecasted-wells audit like any
+    other interest well without a forecast. No column or key changes:
+    `pdp_monthly_review_status` reads "machine forecast, not reviewed per
+    well" on an untouched run, otherwise "N of M wells signed off by the
+    engineer; K with engineer-set parameters on at least one stream (no anchor
+    ratio); X forecast wells left out by the engineer; the rest are machine
+    forecasts". `pdp_monthly_wells` counts the wells written.
 - **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
   writer refuses them). There is no per-location risk factor column in schema
   2.0.0.
