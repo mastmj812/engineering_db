@@ -544,8 +544,32 @@ passes and Michael says v2 is the format of record.
     `producing` with `volume_source = public_monthly` like any other, and it
     counts in the "engineer-set parameters" figure above. Permits, DUCs,
     plugged and out-of-basin wells are still never written.
-- **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
-  writer refuses them). There is no per-location risk factor column in schema
+- **What — DUC rows (`status = 'duc'`) — NEW (2026-12-07):** a drilled,
+  uncompleted interest well is written as a `pdp_forecast_catalog` row keyed to
+  one of the drop's curves, with **zero** `pdp_forecast_monthly` rows, as the
+  contract's DUC rule asks.
+  - `curve_id` = a zone of this drop in the DUC's basin, assigned by the
+    engineer (normally the curve the drop already uses on that bench in that
+    unit). `producing_lateral_ft` and `drilled_lateral_ft` are both stated
+    (> 0). `eur_oil_bbl` / `eur_gas_mcf` = 0.0, `data_through_month` NULL,
+    `downtime_applied` = 0, `volume_source` = `public_monthly` (the column is
+    required; it carries no meaning on a DUC).
+  - `til_month` is optional and usually empty: the receiver schedules the
+    completion. `forecast_start_month` is required on every row, so on a DUC it
+    is the TIL month when one is stated, else the export month — a
+    placeholder, not a schedule.
+  - `unit_id` = the drop unit holding at least 30 % of the lateral, when there
+    is one.
+  - A DUC with no curve assigned is not written and shows in the receiver's
+    unforecasted-wells audit.
+  - Manifest keys: `pdp_duc_wells`, `pdp_duc_basis`, `pdp_duc_curves`,
+    `pdp_duc_wells_without_curve`. `pdp_forecast_wells` counts only wells with
+    a forecast; DUC rows are counted apart.
+  - **Our side must not double count:** a planned (PUD / UPSIDE) location that
+    stands in for a DUC's wellbore is removed from the scenario before the DUC
+    row is sent. The drop screen shows the planned locations on the same bench
+    in the same unit next to each DUC.
+- **Not yet emitted:** there is no per-location risk factor column in schema
   2.0.0.
 - **Limits on our side:** zone names keep the 26-character cap while one saved
   config feeds both formats. The export date is the UTC date, as in v1. A v2
