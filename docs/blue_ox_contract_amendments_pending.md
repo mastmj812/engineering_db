@@ -507,8 +507,15 @@ passes and Michael says v2 is the format of record.
   - `status`: `shut_in` = no oil or gas in the trailing 12 reported months
     (zero forecast); `inactive` = no report in more than 6 months (zero
     forecast); else `producing`.
-  - `water_bbl`: forecast only where water is measured. Texas wells carry
-    vendor-allocated water and have NULL.
+  - `water_bbl` — REVISED 2026-12-07: forecast on every well that reports
+    water, by the same method as oil and gas. Most Texas public water is a
+    vendor calculation (a fixed ratio to another stream), not a meter: on
+    those wells the volume is of the right order for disposal cost, and its
+    month-to-month shape is not measured. `pdp_monthly_water_basis` says so and
+    counts the wells with a water forecast by class (measured / calculated /
+    indeterminate). NULL now means only "no reported water, or none in the
+    trailing months". Files cut 2026-12-05 to 12-07 had NULL water on every
+    Texas well; none was sent.
   - Not forecast: wells with fewer than 12 producing months, wells still within
     6 months of their peak, DUCs, plugged wells, wells outside delaware /
     midland, and interest wells that are not producing wells in the warehouse
