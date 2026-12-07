@@ -18,12 +18,17 @@ from typing import Any
 from dealintake.decline import effective_from_nominal
 from dealintake.render import maps
 from dealintake.render.tables import (
+    BOX_RECORD_HEADERS,
+    BOX_RECORD_INTRO,
+    BOX_RECORD_STICK_HEADERS,
     BUILDUP_HEADERS,
     NORMALIZE_COHORT_HEADERS,
     NORMALIZE_HEADERS,
     NORMALIZE_INTRO,
     PROXIMITY_HEADERS,
     bench_tvd_label,
+    box_record_caption,
+    box_record_rows,
     buildup_rows,
     di_pair,
     md,
@@ -409,6 +414,18 @@ def render(run_dir: Path) -> Path:
                 s.append(f"\n**Cohort B** — {len(wrows)} nearest wells, radius {nz['radius_mi']:g} mi, "
                          f"{nz['cohort_b_rule']}, laterals {nz['lateral_window_ft'][0]:,.0f}–{nz['lateral_window_ft'][1]:,.0f} ft\n")
                 s.append(md(NORMALIZE_COHORT_HEADERS, wrows))
+        rec = B.get("box_record")
+        if rec:
+            s.append(f"\n### {bench} — BOX record forecast on the kept BOX sticks (report-only)\n")
+            if rec.get("error"):
+                s.append(f"> BOX record read failed: {rec['error']}")
+            else:
+                s.append(BOX_RECORD_INTRO + "\n")
+                urows, srows = box_record_rows(rec)
+                s.append(f"_{box_record_caption(rec)}_\n")
+                s.append(md(BOX_RECORD_HEADERS, urows))
+                s.append(f"\n**Sticks** — {len(srows)} kept BOX sticks\n")
+                s.append(md(BOX_RECORD_STICK_HEADERS, srows))
 
     s.append("\n## Decision log\n")
     s.append(md(["#", "Gate", "Bench", "Signal", "Decision", "By"],

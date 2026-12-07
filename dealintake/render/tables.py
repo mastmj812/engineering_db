@@ -137,6 +137,51 @@ def normalize_rows(nz: dict[str, Any], name: dict[str, str] | None = None) -> tu
     return units, wells
 
 
+BOX_RECORD_INTRO = (
+    "Report-only — the forecast BOX's record run already stores for this bench's kept BOX sticks; the curve, cohort and "
+    "handoff above are unchanged. Per 1,000 ft = sum of oil EUR / sum of completed lateral over the sticks with a "
+    "forecast (lateral-weighted mean, not a P50). EUR = raw 50-yr oil. BOX volumes are uptime-free; the calendar "
+    "reading applies the downtime factor F(k) the run publishes (held after its last month) and is the one to set "
+    "beside the curve of record, which is fitted on calendar-day rates. The proximity factor (D150, level x F, oil "
+    "only) is already inside both BOX numbers. A stick without a forecast is a stated class, never a zero; generated "
+    "rows have no BOX forecast.")
+BOX_RECORD_HEADERS = ["DSU", "Locations", "BOX sticks", "With forecast", "No forecast (class)", "Proximity factor",
+                      "BOX /1,000 ft (uptime-free)", "BOX /1,000 ft (calendar)", "Curve of record /1,000 ft",
+                      "BOX calendar vs curve"]
+BOX_RECORD_STICK_HEADERS = ["DSU", "BOX stick", "Name", "Coverage", "Completed lateral ft", "Parents",
+                            "Proximity factor", "Analogs", "Radius mi", "BOX /1,000 ft (uptime-free)",
+                            "BOX /1,000 ft (calendar)"]
+
+
+def box_record_rows(rec: dict[str, Any], name: dict[str, str] | None = None) -> tuple[list[list[Any]], list[list[Any]]]:
+    """(per-unit readings, per-stick detail) for the BOX record section."""
+    name = name or {}
+
+    def f(v: Any, spec: str) -> str:
+        return "—" if v is None else format(v, spec)
+
+    units, sticks = [], []
+    for u, r in (rec.get("units") or {}).items():
+        rng = r.get("prox_factor_range")
+        none = ", ".join(f"{n} {c}" for c, n in (r.get("classes") or {}).items() if c not in ("covered", "covered_provisional"))
+        units.append([name.get(u, u), r["n_locations"], r["n_box"], r["n_forecast"], none or "—",
+                      "—" if not rng else (f"{rng[0]:.3f}" if abs(rng[1] - rng[0]) < 5e-4 else f"{rng[0]:.3f}–{rng[1]:.3f}"),
+                      f(r.get("eur_per_1000ft"), ",.0f"), f(r.get("eur_calendar_per_1000ft"), ",.0f"),
+                      f(r.get("tc_oil_eur_per_1000ft"), ",.0f"), f(r.get("vs_tc"), "+.1%")])
+        for s in r.get("sticks") or []:
+            sticks.append([name.get(u, u), s["id"], s.get("name") or "—", s["coverage"],
+                           f(s.get("completed_lateral_ft"), ",.0f"), f(s.get("n_parents"), "d"),
+                           f(s.get("prox_factor"), ".3f"), f(s.get("n_analogs"), "d"), f(s.get("radius_mi"), ".1f"),
+                           f(s.get("eur_per_1000ft"), ",.0f"), f(s.get("eur_calendar_per_1000ft"), ",.0f")])
+    return units, sticks
+
+
+def box_record_caption(rec: dict[str, Any]) -> str:
+    """Which record run(s) the section read, by run id + production data-through."""
+    runs = sorted({(r["run_id"], r["data_through"]) for r in (rec.get("units") or {}).values() if r.get("run_id") is not None})
+    return "; ".join(f"BOX record run {i}, production through {d}" for i, d in runs) or "no record run row"
+
+
 COHORT_HEADERS = ["Well", "Operator", "api10", "First prod", "Lateral ft", "Nearest unit", "Distance mi",
                   "anduin oil EUR/1,000 ft", "Came on"]
 
