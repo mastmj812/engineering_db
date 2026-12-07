@@ -531,6 +531,12 @@ passes and Michael says v2 is the format of record.
     engineer; K with engineer-set parameters on at least one stream (no anchor
     ratio); X forecast wells left out by the engineer; the rest are machine
     forecasts". `pdp_monthly_wells` counts the wells written.
+    The same engineer-set parameters may stand in for a well the method does
+    not forecast because it has fewer than 12 producing months or is still
+    within 6 months of its peak (2026-12-07): such a well is then written as
+    `producing` with `volume_source = public_monthly` like any other, and it
+    counts in the "engineer-set parameters" figure above. Permits, DUCs,
+    plugged and out-of-basin wells are still never written.
 - **Not yet emitted:** DUC rows (`status = 'duc'`; no source on our side, the
   writer refuses them). There is no per-location risk factor column in schema
   2.0.0.
