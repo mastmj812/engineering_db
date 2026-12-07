@@ -1,0 +1,33 @@
+{
+ "midland": {
+  "sticks_before": 32863,
+  "sticks_after": 32855,
+  "ids_carried": 32854,
+  "ids_carried_pct": 99.97,
+  "sticks_new": 1,
+  "sticks_stopped": 9,
+  "carried_same_depth": 30665,
+  "dsu_bench_landing_changed": 726,
+  "direct_landings_changed": 0,
+  "reconciled_out_before": 201,
+  "reconciled_out_after": 201,
+  "rung_after": {
+   "direct": 10904,
+   "thickness": 4726,
+   "offset": 1329,
+   "none": 1292,
+   "bracket": 820,
+   "grid": 764
+  },
+  "rung_before": {
+   "direct": 10904,
+   "thickness": 4726,
+   "offset": 2093,
+   "none": 1292,
+   "bracket": 820
+  },
+  "shift_median_abs_ft": 67.6,
+  "shift_p90_abs_ft": 301.4,
+  "identical": false
+ }
+}

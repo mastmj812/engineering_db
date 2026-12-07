@@ -1,5 +1,6 @@
-"""BOX sticks: the geologist's structure grids in the landing chain (generator 0.13; applied to the Delaware only).
-A table per basin; the Midland's (MIDLAND_TABLE) is built and scored but not applied: docs/box_sticks/grid-midland-2026-11-21.
+"""BOX sticks: the geologist's structure grids in the landing chain (generator 0.13: the Delaware; 0.14: Midland WCD).
+A table per basin. The full Midland table (MIDLAND_TABLE) is built and scored but not applied
+(docs/box_sticks/grid-midland-2026-11-21); the generator applies its WCD rung only (MIDLAND_WCD_TABLE, 2026-12-07).
 
 Decided 2026-11-20 (docs/box_sticks_plan.md; bars docs/box_sticks/grid-rung-2026-11-20/BARS.md): the grids are a witness
 against wells and an arbiter where control is weak.
@@ -80,12 +81,21 @@ MIDLAND_BOUND_SKIP: frozenset = frozenset()
 MIDLAND_ERR: dict[str, tuple[float, float]] = dict(MIDLAND_RUNG) | {"WCA_1": (47.1, 167.1)}
 
 MIDLAND_TABLE = GridTable("midland", MIDLAND_SURFACES, MIDLAND_INTERVALS, MIDLAND_RUNG, MIDLAND_BOUND, MIDLAND_BOUND_SKIP, MIDLAND_ERR)
-# The basins the generator applies. The Midland table is built, scored and NOT applied (Michael 2026-11-21: "Nothing for
-# now"): its bound failed, and its rung cost 8 more benches dropped in depth conflicts for a gain that is real only on WCD
-# (docs/box_sticks/grid-midland-2026-11-21/FINDINGS.md). It comes back by adding it here, after the geologist has looked at
-# the Wolfcamp A top in Borden and Howard and delivered a usable Wolfcamp B Lower, with its own bars.
+# The full Midland table is built, scored and NOT applied (Michael 2026-11-21: "Nothing for now"): its bound failed, and
+# its rung cost 8 more benches dropped in depth conflicts for a gain that is real only on WCD
+# (docs/box_sticks/grid-midland-2026-11-21/FINDINGS.md). The other benches come back after the geologist has looked at the
+# Wolfcamp A top in Borden and Howard and delivered a usable Wolfcamp B Lower, with their own bars.
+#
+# Generator 0.14 (2026-12-07, docs/box_sticks/grid-midland-wcd-2026-12-07/FINDINGS.md): the grid rung on Midland WCD ONLY,
+# choice 1 of the 2026-11-21 findings. No bound, no flag, no other bench. Why: on the eastern edge the WCA_1-to-WCD interval
+# thickens toward the shelf and the offset rung, which carries one separation, landed WCD sticks about 300 ft shallow
+# (pads 19318 / 19328 / 19329, caught by Steven's capex floor).
+MIDLAND_WCD_TABLE = GridTable("midland", MIDLAND_SURFACES, {"WCD": MIDLAND_INTERVALS["WCD"]}, {"WCD": MIDLAND_RUNG["WCD"]},
+                              MIDLAND_BOUND, MIDLAND_BOUND_SKIP, {"WCD": MIDLAND_RUNG["WCD"]})
+# The basins the generator applies.
 BASINS: dict[str, GridTable] = {
     "delaware": GridTable("delaware", SURFACES, INTERVALS, RUNG_BENCHES, frozenset(INTERVALS), BOUND_SKIP, RUNG_BENCHES),
+    "midland": MIDLAND_WCD_TABLE,
 }
 
 

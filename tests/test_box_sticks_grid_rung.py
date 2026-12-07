@@ -1,4 +1,4 @@
-"""BOX sticks generator 0.13: the grid rung and the grid bound (box/sticks/grid_rung.py). DB-free and grid-file-free:
+"""BOX sticks generator 0.13 / 0.14: the grid rung and the grid bound (box/sticks/grid_rung.py). DB-free and grid-file-free:
 the sampler is a stand-in with flat surfaces."""
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def test_the_decisions_of_record():
     assert set(gr.RUNG_BENCHES) <= set(gr.INTERVALS)
     assert gr.INTERVALS["BS3_S"] == ("3BSPGS", "WOLFCAMP_XY") and gr.INTERVALS["WCXY"][0] == "WOLFCAMP_XY"     # the XY top: depth only
     assert "WOLFCAMP-B2" not in gr.SURFACES and "WOLFCAMP-C" not in gr.SURFACES and "WOLFCAMP_D" not in gr.SURFACES
-    assert core.VERSION == "box_sticks_0.13" and "grid" in store.RUNGS and "grid" in reads.CARRIED
+    assert core.VERSION == "box_sticks_0.14" and "grid" in store.RUNGS and "grid" in reads.CARRIED
     assert {"grid_bounded", "outside_grid"} <= set(store.STICK_FLAGS) and set(reads.GRID_FLAGS) == {"grid_bounded", "outside_grid"}
 
 
@@ -106,7 +106,8 @@ def test_no_grid_means_no_change_and_no_failure():
     assert "WCB_1" not in gr.INTERVALS                                                                 # no trusted surface pair: never touched
 
 
-# ---- the Midland table: built and scored, not applied (docs/box_sticks/grid-midland-2026-11-21)
+# ---- the Midland: the full table is built and scored, not applied (docs/box_sticks/grid-midland-2026-11-21); the
+#      generator applies its WCD rung only (0.14, docs/box_sticks/grid-midland-wcd-2026-12-07)
 
 MID = {"JO_MILL": 8_000.0, "LOWER_SPRABERRY_SHALE": 8_400.0, "WOLFCAMP_A": 9_000.0, "WOLFCAMP_B": 9_300.0}
 
@@ -116,7 +117,11 @@ def mid_sample(x: np.ndarray, y: np.ndarray) -> dict[str, np.ndarray]:
 
 
 def test_the_midland_table_is_what_the_bars_admitted():
-    assert set(gr.BASINS) == {"delaware"}                                                         # the generator applies the Delaware only
+    assert set(gr.BASINS) == {"delaware", "midland"}
+    w = gr.BASINS["midland"]                                                                      # the generator applies WCD only
+    assert w is gr.MIDLAND_WCD_TABLE and set(w.intervals) == set(w.rung) == set(w.err) == {"WCD"}
+    assert w.intervals["WCD"] == ("WOLFCAMP_D", "STRAWN") and w.rung["WCD"] == gr.MIDLAND_RUNG["WCD"] == (43.3, 142.8)
+    assert w.bound == frozenset() and w.bound_skip == frozenset()                                  # M2 failed: nothing is bounded
     t = gr.MIDLAND_TABLE
     assert set(t.rung) == {"MS", "JM", "LSSH", "DEAN", "WCD"} and "WCA_1" not in t.rung          # M1: WCA_1 keeps the offset rung
     assert t.bound == frozenset() and t.bound_skip == frozenset()                                  # M2 failed: nothing is bounded
@@ -134,7 +139,7 @@ def test_midland_grid_replaces_offset_and_bounds_nothing():
                 ("midland", "WCA_1", 3, 9_200.0, "offset"),       # WCA_1 failed M1: keeps the offset rung
                 ("midland", "WCA_1", 4, 9_900.0, "direct"),       # direct, far outside: not flagged
                 ("midland", "WCB_1", 5, 9_500.0, "offset")])      # no interval: untouched
-    assert np.allclose(gr.apply_to_chain(ch, ev, PADS, {"midland": mid_sample, "delaware": None})["z"], ch["z"])      # not applied: nothing moves
+    assert np.allclose(gr.apply_to_chain(ch, ev, PADS, {"midland": mid_sample, "delaware": None})["z"], ch["z"])      # as shipped (WCD only): none of these moves
     out = gr.apply_to_chain(ch, ev, PADS, {"midland": mid_sample, "delaware": None}, tables={"midland": gr.MIDLAND_TABLE})
     assert out["rung"].tolist() == ["grid", "thickness", "offset", "direct", "offset"]
     assert out["grid_note"].tolist() == ["grid_rung", "", "", "", ""]
@@ -153,3 +158,27 @@ def test_each_basin_reads_only_its_own_grids():
     bare = gr.apply_to_chain(ch, ev, PADS, sample)                                                  # a bare sampler is the Delaware's
     assert bare["rung"].tolist() == ["grid", "offset"]
     assert gr.apply_to_chain(ch, ev, PADS, {"delaware": sample, "midland": mid_sample})["rung"].tolist() == ["grid", "offset"]      # as shipped
+
+
+WCD_FLAT = MID | {"WOLFCAMP_D": 9_800.0, "STRAWN": 10_200.0}
+
+
+def wcd_sample(x: np.ndarray, y: np.ndarray) -> dict[str, np.ndarray]:
+    return {s: np.full(len(x), WCD_FLAT.get(s, np.nan)) for s in gr.MIDLAND_SURFACES}
+
+
+def test_as_shipped_the_midland_grid_rung_is_wcd_only():
+    """Generator 0.14: a WCD offset landing takes the grid; every other Midland bench and every other WCD rung stands."""
+    ev = pd.concat([wells(12, 8.0, 9_900.0, code="WCD"), wells(12, 8.0, 8_300.0, code="JM")], ignore_index=True).assign(basin="midland")   # WCD fraction 0.25
+    ch = chain([("midland", "WCD", 1, 9_600.0, "offset"),         # offset -> grid rung
+                ("midland", "WCD", 2, 9_300.0, "thickness"),      # 500 ft above the gridded top: NOT pulled, NOT flagged (no bound)
+                ("midland", "WCD", 3, 10_900.0, "direct"),        # direct: never moved, not flagged
+                ("midland", "JM", 4, 8_150.0, "offset"),          # the full table would move it; as shipped it stands
+                ("delaware", "BS2_S", 5, 10_300.0, "offset")])    # another basin, no sampler: untouched
+    out = gr.apply_to_chain(ch, ev, PADS, {"midland": wcd_sample, "delaware": None})
+    assert out["rung"].tolist() == ["grid", "thickness", "direct", "offset", "offset"]
+    assert out["grid_note"].tolist() == ["grid_rung", "", "", "", ""]
+    assert np.allclose(out["z"], [9_900.0, 9_300.0, 10_900.0, 8_150.0, 10_300.0]) and out["z_before"][0] == 9_600.0
+    assert (out["expected_median_ft"][0], out["expected_p90_ft"][0]) == gr.MIDLAND_RUNG["WCD"] and out["how"][0] == "grid 5-15 mi"
+    null = gr.apply_to_chain(ch, ev, PADS, {"midland": mid_sample, "delaware": None})               # no WCD surfaces there: the chain stands
+    assert null["rung"].tolist() == ch["rung"].tolist() and np.allclose(null["z"], ch["z"])
