@@ -154,19 +154,33 @@ def stick_inside(stick: BaseGeometry, unit: Polygon, tolerance_ft: float = 50.0)
     return grown.covers(frame.to_local(stick))
 
 
+# The suite's in-unit membership rule (workspace rule 9; narvi's adoption uses the
+# same number, `min_overlap_frac`): a lateral belongs to a unit when at least this
+# share of it runs INSIDE the unit.
+IN_UNIT_MIN_FRACTION = 0.30
+
+
 def stick_relation(stick: BaseGeometry, unit: Polygon, tolerance_ft: float = 50.0) -> str:
     """Gate 2 v2 classification of a stick (every leg of it: a BOX U-turn is a
     two-part MultiLineString) against the deal unit:
-      inside    covered by the unit grown by `tolerance_ft`
+      inside    covered by the unit grown by `tolerance_ft` AND at least
+                IN_UNIT_MIN_FRACTION of its length inside the unit itself
       outside   does not reach into the unit shrunk by `tolerance_ft` (a
-                neighbouring-DSU stick, at most grazing the line)
+                neighbouring-DSU stick, at most grazing the line), or lies in
+                the tolerance band with less than that share inside
       crossing  everything else — partly inside: narvi generates the bench.
+
+    The tolerance forgives digitizing noise on a stick that IS in the unit; it
+    must not adopt a neighbour's lease-line stick. Summit MVDR 12978 (2026-12-07):
+    a BOX stick 10 ft outside the east line, 0 % inside, read "inside", the
+    dossier counted 3 AVA_2 locations, and narvi (overlap rule) adopted 2.
     """
     frame = LocalFrame.around(unit)
     u, s = frame.to_local(unit), frame.to_local(stick)
     tol = tolerance_ft * M_PER_FT
     if u.buffer(tol).covers(s):
-        return "inside"
+        share = s.intersection(u).length / s.length if s.length > 0 else 0.0
+        return "inside" if share >= IN_UNIT_MIN_FRACTION else "outside"
     core = u.buffer(-tol)
     if core.is_empty or not core.intersects(s):
         return "outside"
