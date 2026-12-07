@@ -40,6 +40,7 @@ from shapely.ops import unary_union
 
 from dealintake import benches as benchmod
 from dealintake import (
+    box_record,
     cohort_qc,
     faults,
     proximity,
@@ -1891,6 +1892,13 @@ def evaluate(
                         pool_ll, bench, stack, sp, existing_benches)
                 except Exception as exc:  # noqa: BLE001 — a prototype reading never fails the run; the dossier says why
                     B["normalize"] = {"error": f"{type(exc).__name__}: {exc}"}
+            # REPORT-ONLY: the BOX record forecast of this bench's kept BOX sticks, beside the curve of record.
+            try:
+                rec = box_record.bench_reading(conn, B)
+            except Exception as exc:  # noqa: BLE001 — a report-only reading never fails the run; the dossier says why
+                rec = {"error": f"{type(exc).__name__}: {exc}"}
+            if rec is not None:
+                B["box_record"] = rec
         # laterals for the dossier maps — display only, kept out of signals.json
         write_json(run_dir / "well_sticks.json", wh.wellsticks(conn, map_api10s(res)))
     write_json(run_dir / "signals.json", res)

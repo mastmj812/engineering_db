@@ -28,6 +28,9 @@ from dealintake.decline import effective_from_nominal
 from dealintake.render import maps
 from dealintake.render.dossier import _slug, _stream_rows, _transfer_rows
 from dealintake.render.tables import (
+    BOX_RECORD_HEADERS,
+    BOX_RECORD_INTRO,
+    BOX_RECORD_STICK_HEADERS,
     BUILDUP_HEADERS,
     COHORT_HEADERS,
     NORMALIZE_COHORT_HEADERS,
@@ -35,6 +38,8 @@ from dealintake.render.tables import (
     NORMALIZE_INTRO,
     PROXIMITY_HEADERS,
     bench_tvd_label,
+    box_record_caption,
+    box_record_rows,
     buildup_rows,
     cohort_rows,
     di_pair,
@@ -556,6 +561,19 @@ def render(run_dir: Path) -> Path:
                          f"{_esc(nz['cohort_b_rule'])}, laterals {nz['lateral_window_ft'][0]:,.0f}–"
                          f"{nz['lateral_window_ft'][1]:,.0f} ft</summary>"
                          + _table(NORMALIZE_COHORT_HEADERS, wrows) + "</details>")
+        rec = B.get("box_record")
+        if rec:
+            p.append(f'<h3 id="{_slug(f"{key}_box_record")}">BOX record forecast on the kept BOX sticks '
+                     f'{_chip("report-only", "#7c3aed")}</h3>')
+            if rec.get("error"):
+                p.append(f'<div class="flag">BOX record read failed: {_esc(rec["error"])}</div>')
+            else:
+                p.append(f'<div class="meta">{_esc(BOX_RECORD_INTRO)}</div>')
+                urows, srows = box_record_rows(rec, name)
+                p.append(f'<div class="meta">{_esc(box_record_caption(rec))}</div>')
+                p.append(_table(BOX_RECORD_HEADERS, urows))
+                p.append(f"<details><summary>Sticks — {len(srows)} kept BOX sticks</summary>"
+                         + _table(BOX_RECORD_STICK_HEADERS, srows) + "</details>")
 
     # ---- decision log + handoff ---------------------------------------------------
     p.append("<h2>Decision log</h2>")
