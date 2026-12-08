@@ -1,0 +1,23 @@
+{
+ "wells": 61104,
+ "record_sticks": 79275,
+ "inventory_sticks": 78667,
+ "inventory_laterals": 90324,
+ "dsus": 16585,
+ "dsu_with_laterals": 9358,
+ "laterals_off_section_pct": 1.0026542757201913,
+ "sets": [
+  24,
+  25
+ ],
+ "identity_sticks_once": true,
+ "dsu_pairs_over_local_max": 6232,
+ "dsus_over_local_max_any_pair": 2904,
+ "unit_card": "unit_gunbarrels.png",
+ "unit": {
+  "label": "summit_tumblerop_delaware_dsu_12997_tumbler",
+  "existing_in_unit": 3,
+  "BOX full": 48,
+  "Reviewer plan": 32
+ }
+}

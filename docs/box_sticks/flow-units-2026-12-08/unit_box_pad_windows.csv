@@ -1,0 +1,5 @@
+basin,pad_id,county,height_ft,wps_drilled,top_ft,wells,box_wps,box_top_ft,box_pool,box_stick_lat,box_width_ft,box_benches,cap_max,cap_p90,cap_n,cap_basis,excess_max,excess_p90
+delaware,11341,Lea,150.0,,,0,11.1,12527.9,10,10,4744.4,BS3_S+WCXY,14.0,9.1,30,5 mi,0.0,1.8
+delaware,11341,Lea,300.0,,,0,17.6,12527.9,17,17,5097.4,BS3_S+WCA_1+WCXY,13.9,10.2,30,5 mi,3.6,7.1
+delaware,11341,Lea,450.0,,,0,17.6,12527.9,17,17,5097.4,BS3_S+WCA_1+WCXY,19.0,11.8,31,5 mi,0.0,5.6
+delaware,11341,Lea,600.0,,,0,21.8,12527.9,21,21,5097.4,BS3_S+WCA_1+WCB_1+WCXY,19.9,13.7,31,5 mi,1.8,7.8
