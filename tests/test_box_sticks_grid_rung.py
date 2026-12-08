@@ -36,7 +36,7 @@ def test_the_decisions_of_record():
     assert set(gr.RUNG_BENCHES) <= set(gr.INTERVALS)
     assert gr.INTERVALS["BS3_S"] == ("3BSPGS", "WOLFCAMP_XY") and gr.INTERVALS["WCXY"][0] == "WOLFCAMP_XY"     # the XY top: depth only
     assert "WOLFCAMP-B2" not in gr.SURFACES and "WOLFCAMP-C" not in gr.SURFACES and "WOLFCAMP_D" not in gr.SURFACES
-    assert core.VERSION == "box_sticks_0.14" and "grid" in store.RUNGS and "grid" in reads.CARRIED
+    assert core.VERSION == "box_sticks_0.15" and "grid" in store.RUNGS and "grid" in reads.CARRIED
     assert {"grid_bounded", "outside_grid"} <= set(store.STICK_FLAGS) and set(reads.GRID_FLAGS) == {"grid_bounded", "outside_grid"}
 
 
