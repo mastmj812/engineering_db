@@ -29,8 +29,8 @@ RADII_MI = (5.0, 10.0)
 SECOND_LOOK_FT = 600.0
 
 _EUR_SQL = """
-SELECT s.location_id, r.run_id, s.eur AS oil_eur
-FROM box.pud_forecast_stream s JOIN box.forecast_run r ON r.run_id = s.run_id AND r.is_record
+SELECT s.location_id, r.run_id, r.basin AS run_basin, s.eur AS oil_eur
+FROM box.pud_forecast_stream s JOIN box.forecast_run r ON r.run_id = s.run_id AND r.is_record AND r.basin IN ('delaware', 'midland')
 WHERE s.stream = 'oil'
 """
 
