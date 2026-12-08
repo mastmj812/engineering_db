@@ -436,7 +436,10 @@ def generate_dsu(d: Dsu, cfg: Cfg, link_fn) -> Result:
                 else:
                     gap = [min(abs(b + k * w.s_m - y) for k in range(n) for y in above) for b in (lo, lo + off)]
                     w.base = (lo, lo + off)[int(gap[1] > gap[0] + 1e-6)]
-                    if abs(prev.s_m - w.s_m) * FT_PER_M < 0.5 and abs(((w.base - prev.base) % w.s_m) - w.s_m / 2.0) * FT_PER_M <= 0.5:
+                    # measured against the rows of the bench above INSIDE the unit, never against its base: a pinned
+                    # base is a phase thousands of rows away, where a 0.2 ft spacing difference turns the modulus over
+                    half = min(abs(((w.base - y) % w.s_m) - w.s_m / 2.0) for y in above) * FT_PER_M
+                    if abs(prev.s_m - w.s_m) * FT_PER_M < 0.5 and half <= 0.5:
                         w.fit, w.stagger_ref = "staggered", prev.b.code
                     elif off > 1e-6:
                         w.fit = "offset"

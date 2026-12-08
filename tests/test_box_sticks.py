@@ -67,6 +67,44 @@ def test_two_close_benches_on_one_spacing_alternate_and_keep_every_row():
     assert {r["code"]: r["grid"] for r in wide.benches} == {"BS3_S": "map_spacing", "WCA_1": "staggered"}
 
 
+def test_stagger_label_against_a_pinned_bench_is_read_from_its_rows_in_the_unit():
+    """Pad 20753 (Midland, 2026-12-07): WCB_1 pinned at 892.9 ft above an unpinned WCB_2 at 892.7 ft. The label used to be
+    tested against the pinned bench's base, a phase some 12,800 rows from the unit, where 0.2 ft a row turns the modulus
+    over: rows 106 ft off the half spacing were called "staggered" and I2 refused the set."""
+    def pair(x_ft, w):
+        return dsu([bench("WCB_1", 1, 11000, 880.2), bench("WCB_2", 2, 11250, 880)], [well("P1", "WCB_1", 11000, x_ft)], w=w)
+
+    def half_off(res):                                     # ft off a true half spacing, against the rows of the bench above
+        a = [r["gunbarrel_x_ft"] for r in res.ledger if r["code"] == "WCB_1"]
+        return max(min(abs((y - x) % 880 - 440) for x in a) for y in xs(res, "WCB_2"))
+
+    # a true stagger: 520 ft of slack, so the bench below may sit 220 ft either side of its centred grid, a half spacing
+    # apart. The pin is put on one of the two and the bench takes the other
+    w = 5280.0 + 340.0
+    alone = run(dsu([bench("WCB_2", 2, 11250, 880)], w=w))
+    res = run(pair(xs(alone, "WCB_2")[2] - 220.0 + w / 2.0, w))
+    assert half_off(res) < 1 and {r["code"]: (r["grid"], r["stagger_ref"]) for r in res.benches}["WCB_2"] == ("staggered", "WCB_1")
+
+    # not a stagger: 220 ft of slack. The pin is walked across a spacing to where the old test (on the base) read a half
+    d0 = pair(1000.0, 5280.0)
+    fr = core.Frame(core.npl.drillable_window(d0.polygon, CFG.setback_ft), 0.0, CFG.profile_step_m)
+    s1, s2 = 880.2 * M, 880.0 * M
+    tried = 0
+    c0 = next(r["gunbarrel_x_ft"] for r in core.generate_dsu(d0, CFG, LINK).ledger if r["code"] == "WCB_2")
+    for cand in (c0 - 220.0, c0, c0 + 220.0):              # the bench below takes one of two grids, 220 ft apart
+        for k in range(3600):
+            x_ft = 1000.0 + 0.25 * k
+            wy = fr.y_of(X0 + x_ft * M, Y0)
+            by = fr.y_of(X0 + (cand + 2640.0) * M, Y0)
+            if abs((by - core.pinned_base([wy], s1)) % s2 - s2 / 2.0) < 0.15 * M:
+                res = run(pair(x_ft, 5280.0))              # run() holds I2: a wrong "staggered" fails here
+                grid = {r["code"]: r["grid"] for r in res.benches}["WCB_2"]
+                assert (grid == "staggered") == (half_off(res) < 1), (x_ft, grid, half_off(res))
+                tried += 1
+                break
+    assert tried == 3
+
+
 def test_uturn_benches_alternate_and_both_keep_their_pair():
     """DSU 10804: about 1,950 ft clear, two legs at 1,200 ft. The bench below sits 600 ft off the one above and keeps
     its U-turn (it used to be left with one leg at the centre and no stick)."""
