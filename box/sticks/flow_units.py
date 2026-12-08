@@ -120,6 +120,44 @@ RULE_WINDOW_FT = 300.0
 RULE_TOL_LATERALS = 1.0     # a window is over when it holds at least this many laterals more than its cap allows
 RULE_MIN_PRECEDENT = 5      # DSUs with a drilled density needed before a cap is read
 
+# Rule versions. flow_unit_1 failed its bars (STEP2.md); flow_unit_2 = BARS2.md: plain local maximum, 2 laterals over,
+# substitute benches pooled into one target with an either/or flag.
+RULES: dict[str, dict] = {
+    "flow_unit_1": {"tol": 1.0, "rank": 2, "targets": False},
+    "flow_unit_2": {"tol": 2.0, "rank": 1, "targets": True},
+}
+SUBSTITUTE_MAX_DZ_FT = 300.0     # median TVD gap of the pair
+SUBSTITUTE_MIN_DSU = 30          # each bench must show a density in this many drilled DSUs
+SUBSTITUTE_MAX_BOTH = 1.0 / 3.0  # DSUs developing both, over the smaller of the two counts
+# The criterion applied to docs/box_sticks/flow-units-2026-12-08/pair_summary.csv (a test re-derives it).
+SUBSTITUTES: dict[str, tuple[tuple[str, str], ...]] = {
+    "delaware": (("BS3_S", "WCXY"), ("WCB_1", "WCB_2"), ("WCB_2", "WCC")),
+    "midland": (("WCB_2", "WCC"),),
+}
+# Meets the criterion too, but was missed when BARS2.md listed the targets, so it is NOT in the scored rule. It would
+# chain BS3_S + WCXY + WCA_1 into one target (STEP2B.md section 4). Michael's call.
+SUBSTITUTE_HELD: dict[str, tuple[tuple[str, str], ...]] = {"delaware": (("BS3_S", "WCA_1"),)}
+
+
+def substitute_pairs(rows) -> dict[str, tuple[tuple[str, str], ...]]:
+    """Substitute pairs from step 1 pair-table rows (dicts: basin, a, b, dsu_a, dsu_b, dsu_both, dz_p50_ft)."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for r in rows:
+        dz, na, nb, both = float(r["dz_p50_ft"]), int(r["dsu_a"]), int(r["dsu_b"]), int(r["dsu_both"])
+        if np.isfinite(dz) and abs(dz) <= SUBSTITUTE_MAX_DZ_FT and min(na, nb) >= SUBSTITUTE_MIN_DSU and both <= SUBSTITUTE_MAX_BOTH * min(na, nb):
+            out.setdefault(r["basin"], []).append((r["a"], r["b"]))
+    return {b: tuple(sorted(v)) for b, v in out.items()}
+
+
+def targets(pairs) -> dict[str, frozenset]:
+    """bench -> its target (the chain of substitute pairs it belongs to). Benches in no pair are absent (own target)."""
+    groups: list[set[str]] = []
+    for a, b in pairs:
+        hit = [g for g in groups if a in g or b in g]
+        new = {a, b}.union(*hit) if hit else {a, b}
+        groups = [g for g in groups if g not in hit] + [new]
+    return {c: frozenset(g) for g in groups for c in g}
+
 
 def second_highest(v: list[float], rank: int = 2) -> float | None:
     """The cap statistic: the local maximum after dropping the single highest DSU (rank 2; rank 1 = the plain maximum,
@@ -151,11 +189,15 @@ def worst_window(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarr
 
 
 def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray, cap_of, weakness: dict[str, int],
-               height_ft: float = RULE_WINDOW_FT, tol: float = RULE_TOL_LATERALS) -> tuple[list[dict], int, dict | None]:
-    """Rule flow_unit_1 on one DSU's pool (inventory stick laterals + producers, all with a depth). Returns (one dict per
-    bench row flagged, in order, windows never judged, the worst window left). Whole rows give way: every inventory
-    stick of the bench with the fewest drilled wells nearby (weakness), ties to fewer laterals in the window, then deeper."""
+               height_ft: float = RULE_WINDOW_FT, tol: float = RULE_TOL_LATERALS, target_of: dict[str, frozenset] | None = None) -> tuple[list[dict], int, dict | None]:
+    """The rule on one DSU's pool (inventory stick laterals + producers, all with a depth). Returns (one dict per bench
+    row flagged, in order, windows never judged, the worst window left). Whole rows give way: the target (a bench, or
+    with target_of a set of substitute benches) with the fewest drilled wells nearby (weakness, summed over the
+    target), ties to fewer stick laterals in the window, then deeper. Inside a target with several stick rows in the
+    window the row with the least vertical standoff from the other targets' laterals goes (fewer laterals, then deeper,
+    when there are none); the other rows are named as alternates."""
     code, x, z, stick = np.asarray(code), np.asarray(x, float), np.asarray(z, float), np.asarray(stick, bool)
+    tgt = (lambda c: target_of.get(c, frozenset([c]))) if target_of else (lambda c: frozenset([c]))
     active = np.ones(len(code), bool)
     out: list[dict] = []
     while True:
@@ -163,8 +205,33 @@ def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray
         if win is None or win["excess"] < tol:
             return out, unjudged, win
         m = win["mask"]
-        cands = sorted(set(code[m & stick]), key=lambda c: (weakness.get(c, 0), int((m & stick & (code == c)).sum()), -float(np.median(z[m & (code == c)]))))
-        gone = cands[0]
+        rows_in = set(code[m & stick])
+
+        def n_sticks(cs) -> int:
+            return int((m & stick & np.isin(code, list(cs))).sum())  # noqa: B023
+
+        def depth(cs) -> float:
+            return float(np.median(z[m & np.isin(code, list(cs))]))  # noqa: B023
+
+        t = min({tgt(c) for c in rows_in}, key=lambda t: (sum(weakness.get(c, 0) for c in t), n_sticks(t & rows_in), -depth(t), sorted(t)))
+        rows_t = sorted(t & rows_in)
+        others = z[m & ~np.isin(code, list(t))]
+
+        def standoff(c: str) -> float:
+            zc = float(np.median(z[m & stick & (code == c)]))  # noqa: B023
+            return float(np.abs(others - zc).min()) if len(others) else float("inf")  # noqa: B023
+
+        gone = min(rows_t, key=lambda c: (standoff(c), n_sticks([c]), -depth([c])))
+        alts = []
+        for a in rows_t:
+            if a == gone:
+                continue
+            m2 = m & ~(stick & (code == a))
+            w2 = developed_width_ft(x[m2])
+            cap2 = cap_of(frozenset(code[m2])) if np.isfinite(w2) else None
+            clears = len(set(code[m2 & stick])) < 2 or cap2 is None or excess_laterals(int(m2.sum()), w2, cap2) < tol
+            alts.append((a, bool(clears)))
         out.append({"bench": gone, "top_ft": win["top_ft"], "benches": "+".join(sorted(set(code[m]))), "laterals": win["laterals"], "wps": win["wps"],
-                    "cap_wps": win["cap_wps"], "excess": win["excess"], "drilled_nearby": int(weakness.get(gone, 0))})
+                    "cap_wps": win["cap_wps"], "excess": win["excess"], "drilled_nearby": int(sum(weakness.get(c, 0) for c in tgt(gone))),
+                    "alternate": "+".join(a for a, _ in alts), "alternate_clears": all(c for _, c in alts) if alts else None})
         active &= ~(stick & (code == gone))

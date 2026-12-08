@@ -1,0 +1,13 @@
+card,basin,pad_id,file,flags,verdict
+1,delaware,10889,card_01_delaware_10889.png,"WCB_1 flagged (WCB_1+WCB_2: 7.2 vs cap 5.0 per section, 2.2 laterals over; either/or with WCB_2)",
+2,delaware,10907,card_02_delaware_10907.png,"WCB_2 flagged (WCB_1+WCB_2: 8.7 vs cap 5.5 per section, 2.9 laterals over; either/or with WCB_1); AVA_1 flagged (AVA_1+AVA_2: 10.0 vs cap 7.6 per section, 2.4 laterals over)",
+3,delaware,11373,card_03_delaware_11373.png,"BS2_C flagged (BS1_S+BS2_C: 8.2 vs cap 5.8 per section, 2.4 laterals over)",
+4,delaware,11888,card_04_delaware_11888.png,"WCC flagged (WCB_2+WCC: 11.8 vs cap 8.4 per section, 3.1 laterals over; either/or with WCB_2)",
+5,delaware,12968,card_05_delaware_12968.png,"WCB_1 flagged (WCA_2+WCB_1: 8.8 vs cap 5.9 per section, 2.6 laterals over)",
+6,delaware,13140,card_06_delaware_13140.png,"WCB_1 flagged (WCB_1+WCB_2: 9.1 vs cap 6.4 per section, 2.4 laterals over; either/or with WCB_2)",
+7,delaware,15020,card_07_delaware_15020.png,"WCA_1 flagged (BS3_S+WCA_1+WCXY: 17.4 vs cap 10.9 per section, 6.4 laterals over); WCB_2 flagged (WCB_2+WCC: 12.5 vs cap 7.9 per section, 4.5 laterals over; either/or with WCC)",
+8,delaware,15922,card_08_delaware_15922.png,"WCB_2 flagged (WCB_1+WCB_2: 8.8 vs cap 6.3 per section, 2.3 laterals over; either/or with WCB_1)",
+9,midland,19412,card_09_midland_19412.png,"WCB_1 flagged (WCA_1+WCB_1: 13.4 vs cap 9.4 per section, 3.9 laterals over)",
+10,midland,20471,card_10_midland_20471.png,"WCA_1 flagged (WCA_1+WCB_1: 13.9 vs cap 7.8 per section, 5.2 laterals over)",
+11,midland,20919,card_11_midland_20919.png,"MS flagged (JM+MS: 8.5 vs cap 5.3 per section, 3.0 laterals over)",
+12,midland,23515,card_12_midland_23515.png,"WCC flagged (WCB_2+WCC: 9.7 vs cap 3.9 per section, 5.4 laterals over; either/or with WCB_2); WCB_2 flagged (WCB_1+WCB_2: 10.3 vs cap 6.2 per section, 4.0 laterals over)",

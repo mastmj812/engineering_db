@@ -103,3 +103,44 @@ def test_rule_never_flags_producers_and_can_take_two_rows():
 def test_second_highest():
     assert fu.second_highest([9.0, 14.0, 8.0, 7.0, 10.0, float("nan")]) == 10.0
     assert fu.second_highest([9.0, 14.0, 8.0, 7.0]) is None
+
+
+# ---- flow_unit_2: substitute benches as one target (BARS2.md) ----
+
+
+def test_substitute_pairs_are_the_criterion_applied_to_the_step1_table():
+    import csv
+    from pathlib import Path
+
+    f = Path(__file__).resolve().parents[1] / "docs" / "box_sticks" / "flow-units-2026-12-08" / "pair_summary.csv"
+    with f.open(encoding="utf-8") as fh:
+        got = fu.substitute_pairs(r for r in csv.DictReader(fh) if r["dz_p50_ft"])
+    assert got == {b: tuple(sorted(v + fu.SUBSTITUTE_HELD.get(b, ()))) for b, v in fu.SUBSTITUTES.items()}
+
+
+def test_targets_chain_pairs_that_share_a_bench():
+    t = fu.targets(fu.SUBSTITUTES["delaware"])
+    assert t["BS3_S"] == t["WCXY"] == frozenset({"BS3_S", "WCXY"})
+    assert t["WCB_1"] == t["WCC"] == frozenset({"WCB_1", "WCB_2", "WCC"})
+    assert "WCA_1" not in t
+
+
+def test_pooled_target_gives_up_the_row_nearest_the_other_target_and_names_the_alternate():
+    code, x, z, stick = _pool({"BS3_S": (4, 1320.0, 0.0, 12528.0), "WCXY": (6, 880.0, 200.0, 12603.0), "WCA_1": (7, 750.0, 100.0, 12764.0)})
+    t = fu.targets([("BS3_S", "WCXY")])
+    weak = {"BS3_S": 34, "WCXY": 37, "WCA_1": 90}
+    flags, _, _ = fu.screen_dsu(code, x, z, stick, lambda s: 12.0, weak, tol=2.0, target_of=t)
+    assert flags[0]["bench"] == "WCXY" and flags[0]["alternate"] == "BS3_S" and flags[0]["drilled_nearby"] == 71
+    # unpooled, the 34-vs-37 near tie takes BS3_S (flow_unit_1's behaviour)
+    assert fu.screen_dsu(code, x, z, stick, lambda s: 12.0, weak, tol=2.0)[0][0]["bench"] == "BS3_S"
+
+
+def test_pooled_pair_alone_in_the_window_gives_up_the_smaller_row():
+    code, x, z, stick = _pool({"BS3_S": (4, 1320.0, 0.0, 12528.0), "WCXY": (6, 880.0, 200.0, 12603.0)})
+    flags, _, _ = fu.screen_dsu(code, x, z, stick, lambda s: 6.0, {}, tol=2.0, target_of=fu.targets([("BS3_S", "WCXY")]))
+    assert [f["bench"] for f in flags] == ["BS3_S"] and flags[0]["alternate"] == "WCXY" and flags[0]["alternate_clears"] is True
+
+
+def test_rule_versions():
+    assert fu.RULES["flow_unit_1"] == {"tol": fu.RULE_TOL_LATERALS, "rank": 2, "targets": False}
+    assert fu.RULES["flow_unit_2"] == {"tol": 2.0, "rank": 1, "targets": True}

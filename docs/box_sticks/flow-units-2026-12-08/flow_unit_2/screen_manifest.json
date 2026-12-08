@@ -1,0 +1,134 @@
+{
+ "rule": "flow_unit_2",
+ "window_ft": 300.0,
+ "tol_laterals": 2.0,
+ "cap": "maximum",
+ "targets": {
+  "delaware": [
+   [
+    "BS3_S",
+    "WCXY"
+   ],
+   [
+    "WCB_1",
+    "WCB_2"
+   ],
+   [
+    "WCB_2",
+    "WCC"
+   ]
+  ],
+  "midland": [
+   [
+    "WCB_2",
+    "WCC"
+   ]
+  ]
+ },
+ "vs_flow_unit_1": {
+  "flow_unit_1": 11098,
+  "flow_unit_2": 4808,
+  "in_both": 3972,
+  "new": 836,
+  "dropped": 7126
+ },
+ "dsus_with_sticks": 7923,
+ "dsus_flagged": 1070,
+ "bench_rows_flagged": 1292,
+ "flagged_sticks": 4808,
+ "inventory_sticks": 78667,
+ "flagged_sticks_pct": 6.11183850915886,
+ "flagged_oil_mmbbl": 2321.37375682374,
+ "inventory_oil_mmbbl": 33827.197448403596,
+ "flagged_sticks_with_forecast": 4419,
+ "dsus_with_unjudged_windows": 2,
+ "second_look_600ft": {
+  "alone_flagged_laterals": 10083,
+  "after_300ft_rule_more_laterals": 5700
+ },
+ "bars": {
+  "F1": {
+   "flagged_of_sticks": {
+    "BS1_S": "0 of 4",
+    "BS2_C": "6 of 6",
+    "BS2_S": "0 of 6",
+    "BS3_C": "0 of 4",
+    "BS3_S": "0 of 4",
+    "WCA_1": "0 of 7",
+    "WCB_1": "0 of 4",
+    "WCB_2": "0 of 4",
+    "WCXY": "6 of 6"
+   },
+   "pass": true
+  },
+  "F2": {
+   "flagged_in_kept": {
+    "BS2_S": 0,
+    "BS3_C": 0,
+    "BS3_S": 0,
+    "WCA_1": 0
+   },
+   "pass": true
+  },
+  "F3": {
+   "kept_rows": 33,
+   "kept_rows_flagged": 2,
+   "pct": 6.0606060606060606,
+   "pass": true
+  },
+  "F4": {
+   "off_rows": 106,
+   "off_rows_flagged": 10,
+   "reviewer_call_rows": 43,
+   "reviewer_call_rows_flagged": 3
+  },
+  "F5": {
+   "delaware": {
+    "inventory_laterals": 53782,
+    "flagged_laterals": 3408,
+    "pct": 6.336692573723551
+   },
+   "midland": {
+    "inventory_laterals": 36524,
+    "flagged_laterals": 1887,
+    "pct": 5.166465885445187
+   },
+   "pass": true
+  },
+  "F6": {
+   "dsus_left_over": 0,
+   "pass": true
+  },
+  "F7": {
+   "flagged_not_inventory": 0,
+   "sticks_partly_flagged": 0,
+   "pass": true
+  },
+  "F8": {
+   "digests": [
+    "042b72afacea430d86eaa8a85140f489edc3f574c5fd84ce63a798a5b82f8109",
+    "042b72afacea430d86eaa8a85140f489edc3f574c5fd84ce63a798a5b82f8109"
+   ],
+   "pass": true
+  },
+  "F9": {
+   "dsus_losing_all": 0,
+   "pass": true
+  },
+  "F10": {
+   "unit_wcxy_alternate": "",
+   "flags_with_alternate": 361,
+   "alternates_that_clear": 356,
+   "flags_without": 931,
+   "pass": false
+  },
+  "F12": {
+   "rows_flagged": 1292,
+   "rows_on_an_outlier_cap": 94,
+   "pct": 7.275541795665634,
+   "median_gap": 0.5321651825485056,
+   "flagged_sticks_at_second_highest": 7775
+  }
+ },
+ "all_bars_pass": false
+}

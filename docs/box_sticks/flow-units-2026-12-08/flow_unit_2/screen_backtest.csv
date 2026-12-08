@@ -1,0 +1,161 @@
+run,unit,bench,box_sticks,reviewer,reviewer_call,flagged,why
+summit-tumblerop-delaware-2026-12-03,10363 DEVON,BS1_S,3,kept_generated,False,0,"local median 9,620 ft, 11 wells; within Surface -> COE (unbounded below); PDP proximity culled 1 of 4 rows (ne"
+summit-tumblerop-delaware-2026-12-03,10363 DEVON,BS2_S,4,kept_generated,False,0,"local median 10,678 ft, 16 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,10363 DEVON,WCA_1,2,off,False,0,"PDP proximity: all 4 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3002540327 BS3_S, 300254063"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,BS1_S,4,kept_generated,False,0,"local median 10,627 ft, 8 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,BS2_C,6,off,True,6,"REVIEWER (Michael 2026-12-03): drop BS2_C, keep BS2_S (seed: local median 11,052 ft, 11 wells)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,BS2_S,6,kept_box,False,0,"local median 11,166 ft, 17 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,BS3_C,4,kept_box,False,0,"local median 12,061 ft, 4 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,BS3_S,4,kept_box,False,0,"local median 12,560 ft, 8 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,WCA_1,7,kept_box,False,0,"local median 12,772 ft, 29 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,WCB_1,4,kept_generated,True,0,"local median 13,089 ft, 13 wells; within Surface -> COE (unbounded below); REVIEWER 2026-12-03: Wolfcamp B lef"
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,WCB_2,4,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,12997 TUMBLER,WCXY,6,off,True,6,"REVIEWER (Michael 2026-12-03): drop WCXY and WCA_2, keep WCA_1 (seed: local median 12,660 ft, 7 wells)"
+summit-tumblerop-delaware-2026-12-03,155780 MATADOR RESOURCES,BS1_S,2,off,False,0,
+summit-tumblerop-delaware-2026-12-03,155780 MATADOR RESOURCES,BS2_S,2,off,False,0,"thin control: 2 well(s), local median 7,328 ft"
+summit-tumblerop-delaware-2026-12-03,155780 MATADOR RESOURCES,WCA_1,1,off,False,0,"PDP proximity: all 2 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3001544621 WCA_2, 300154537"
+summit-tumblerop-delaware-2026-12-03,155780 MATADOR RESOURCES,WCC,2,kept_generated,False,0,"local median 9,804 ft, 3 wells; within Surface -> 12,400 ft"
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,BS1_S,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,BS3_C,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,BS3_S,2,off,False,0,"thin control: 1 well(s), local median 11,835 ft"
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,WCA_2,3,off,False,0,"thin control: 1 well(s), local median 12,245 ft"
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,WCB_1,2,kept_box,False,0,"local median 12,532 ft, 7 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,162513 DEVON,WCB_2,1,off,False,1,"thin control: 2 well(s), local median 12,630 ft"
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,AVA_0,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,AVA_1,1,kept_generated,False,0,"local median 9,530 ft, 13 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,AVA_2,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,BS1_S,1,kept_generated,False,0,"local median 10,173 ft, 5 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,BS2_C,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,BS3_C,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,WCB_1,1,off,False,0,"thin control: 1 well(s), local median 12,959 ft"
+summit-tumblerop-delaware-2026-12-03,180325 CHEVRON,WCB_2,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,214648 MEWBOURNE OIL,BS1_S,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,214648 MEWBOURNE OIL,BS2_C,1,off,False,0,"thin control: 2 well(s), local median 10,032 ft"
+summit-tumblerop-delaware-2026-12-03,214648 MEWBOURNE OIL,BS2_S,1,kept_generated,False,0,"local median 10,448 ft, 20 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,214648 MEWBOURNE OIL,BS3_C,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,214656 MEWBOURNE OIL,BS1_S,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,214656 MEWBOURNE OIL,BS2_C,1,off,False,0,"thin control: 2 well(s), local median 10,032 ft"
+summit-tumblerop-delaware-2026-12-03,214656 MEWBOURNE OIL,BS2_S,1,kept_generated,False,0,"local median 10,460 ft, 20 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,214656 MEWBOURNE OIL,BS3_C,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-tumblerop-delaware-2026-12-03,231392 MATADOR RESOURCES,AVA_1,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231392 MATADOR RESOURCES,BS1_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231392 MATADOR RESOURCES,BS2_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231392 MATADOR RESOURCES,BS3_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231393 MATADOR RESOURCES,AVA_1,2,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231393 MATADOR RESOURCES,BS1_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231393 MATADOR RESOURCES,BS2_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 232558 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,231393 MATADOR RESOURCES,BS3_C,2,off,True,0,REVIEWER (Michael 2026-12-03): cull BOX sticks inside a producer's envelope; both sticks of this bench are ins
+summit-tumblerop-delaware-2026-12-03,232558 MATADOR RESOURCES,AVA_1,3,kept_box,False,0,"local median 8,912 ft, 3 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,232558 MATADOR RESOURCES,BS1_S,2,kept_box,False,0,"local median 9,800 ft, 8 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,232558 MATADOR RESOURCES,BS2_C,2,kept_box,False,0,"local median 10,246 ft, 4 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,232558 MATADOR RESOURCES,BS3_C,3,kept_box,False,0,"local median 11,297 ft, 5 wells; within Surface -> COE (unbounded below); keeps 3 BOX stick(s), 2 leg(s) insid"
+summit-tumblerop-delaware-2026-12-03,249889 DEVON,BS1_S,1,kept_box,False,0,"local median 9,291 ft, 6 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,249889 DEVON,BS3_C,2,off,False,0,"thin control: 2 well(s), local median 10,496 ft"
+summit-tumblerop-delaware-2026-12-03,249889 DEVON,BS3_S,4,kept_box,False,0,"local median 11,322 ft, 12 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,249889 DEVON,WCA_1,4,off,False,4,"thin control: 2 well(s), local median 11,576 ft"
+summit-tumblerop-delaware-2026-12-03,304627 DEVON,BS1_S,1,off,False,0,"thin control: 2 well(s), local median 9,772 ft"
+summit-tumblerop-delaware-2026-12-03,304627 DEVON,BS2_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 10363 DEVON, which carries the loca"
+summit-tumblerop-delaware-2026-12-03,304762 DEVON,BS1_S,1,off,False,0,"thin control: 2 well(s), local median 9,772 ft"
+summit-tumblerop-delaware-2026-12-03,304762 DEVON,BS2_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 10363 DEVON, which carries the loca"
+summit-tumblerop-delaware-2026-12-03,304762 DEVON,WCA_1,1,off,False,0,"thin control: 1 well(s), local median 11,414 ft"
+summit-tumblerop-delaware-2026-12-03,134361 DEVON,BS1_S,2,kept_box,False,0,"local median 8,236 ft, 6 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,134361 DEVON,BS2_S,1,kept_box,False,0,"local median 9,072 ft, 20 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,134361 DEVON,WCA_1,1,off,True,0,REVIEWER (Michael 2026-12-03): cull BOX sticks inside a producer's envelope; the one stick of this bench is in
+summit-tumblerop-delaware-2026-12-03,134361 DEVON,WCB_2,2,kept_box,True,0,"REVIEWER (Michael 2026-12-03): cull BOX sticks inside a producer envelope (seed: local median 11,121 ft, 6 wel"
+summit-tumblerop-delaware-2026-12-03,134361 DEVON,WCC,1,kept_box,False,0,"local median 11,338 ft, 12 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,134401 DEVON,BS1_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,134401 DEVON,BS2_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,134401 DEVON,WCB_2,2,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,134401 DEVON,WCC,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,214405 CONOCOPHILLIPS,AVA_1,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 328153 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,214405 CONOCOPHILLIPS,BS2_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 328153 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,214405 CONOCOPHILLIPS,BS3_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 328153 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,245001 DEVON,BS1_S,2,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,245001 DEVON,BS2_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,245001 DEVON,WCA_1,1,off,False,0,"PDP proximity: all 2 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3001547576 BS3_S, 300154757"
+summit-tumblerop-delaware-2026-12-03,245001 DEVON,WCB_2,2,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,245001 DEVON,WCC,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 134361 DEVON, which carries the loc"
+summit-tumblerop-delaware-2026-12-03,304990 CONOCOPHILLIPS,AVA_1,1,off,False,0,"thin control: 1 well(s), local median 9,521 ft"
+summit-tumblerop-delaware-2026-12-03,304990 CONOCOPHILLIPS,BS2_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 328152 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,304990 CONOCOPHILLIPS,BS3_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): one unit per ground - this unit lies inside 328152 MATADOR, which carries the l"
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,AVA_1,3,kept_generated,False,0,"local median 9,521 ft, 3 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,AVA_2,1,off,False,1,"thin control: 1 well(s), local median 7,880 ft"
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,BS1_S,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,BS2_C,2,kept_generated,False,0,"local median 10,320 ft, 5 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,BS2_S,2,off,False,0,PDP proximity: all 1 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3002544043 BS2_S (seed: loc
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,BS3_C,2,off,False,0,PDP proximity: all 1 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3002544043 BS2_S (seed: loc
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,BS3_S,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,WCA_1,1,kept_generated,False,1,"local median 12,126 ft, 12 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,328152 MATADOR RESOURCES,WCXY,1,off,False,0,"thin control: 2 well(s), local median 12,071 ft"
+summit-tumblerop-delaware-2026-12-03,328153 MATADOR RESOURCES,AVA_1,3,kept_generated,False,0,"local median 9,520 ft, 7 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,328153 MATADOR RESOURCES,BS2_C,2,kept_generated,False,0,"local median 10,330 ft, 3 wells; within Surface -> COE (unbounded below)"
+summit-tumblerop-delaware-2026-12-03,328153 MATADOR RESOURCES,BS2_S,1,off,False,0,OPERATOR 2026-12-03 (Michael: no curve for a bench with 0 planned sticks): the bench places no location in thi
+summit-tumblerop-delaware-2026-12-03,328153 MATADOR RESOURCES,BS3_C,2,off,False,0,PDP proximity: all 1 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 3002542230 BS2_S (seed: loc
+summit-permico-delaware-2026-12-03,147661 PERUN ENERGY LLC,WCA_1,1,off,False,0,"PDP proximity: all 5 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 4238939893 WCA_1, 423893989"
+summit-permico-delaware-2026-12-03,147661 PERUN ENERGY LLC,WCB_1,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-permico-delaware-2026-12-03,147661 PERUN ENERGY LLC,WCB_2,1,off,False,0,"PDP proximity: all 4 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 4238937259 WCB_2, 423894013"
+summit-permico-delaware-2026-12-03,244029 YUKON,BS2_C,2,off,False,0,"thin control: 1 well(s), local median 8,792 ft"
+summit-permico-delaware-2026-12-03,281038 PERUN ENERGY LLC,WCA_1,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop all locations: remaining BOX sticks not feasible, too close to PDP (seed: "
+summit-permico-delaware-2026-12-03,281038 PERUN ENERGY LLC,WCB_1,2,off,True,0,"REVIEWER (Michael 2026-12-03): drop all locations: remaining BOX sticks not feasible, too close to PDP (seed: "
+summit-permico-delaware-2026-12-03,281038 PERUN ENERGY LLC,WCB_2,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop all locations: remaining BOX sticks not feasible, too close to PDP (seed: "
+summit-permico-delaware-2026-12-03,304711 EOG,AVA_0,5,kept_box,False,0,"local median 9,237 ft, 7 wells; within Surface -> COE (unbounded below)"
+summit-permico-delaware-2026-12-03,304711 EOG,AVA_1,8,kept_box,False,0,"local median 9,342 ft, 11 wells; within Surface -> COE (unbounded below)"
+summit-permico-delaware-2026-12-03,304711 EOG,AVA_2,6,kept_box,False,0,"local median 9,490 ft, 4 wells; within Surface -> COE (unbounded below)"
+summit-permico-delaware-2026-12-03,304711 EOG,BS1_S,5,kept_box,False,5,"local median 10,010 ft, 4 wells; within Surface -> COE (unbounded below)"
+summit-permico-delaware-2026-12-03,304711 EOG,BS2_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop, proximity to PDP (seed: local median 10,182 ft, 5 wells; within Surface -"
+summit-permico-delaware-2026-12-03,304711 EOG,BS2_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop, proximity to PDP (seed: local median 10,749 ft, 69 wells; within Surface "
+summit-permico-delaware-2026-12-03,304711 EOG,BS3_C,4,off,True,0,"REVIEWER (Michael 2026-12-03): drop all, proximity to the BS2_S PDP (seed: local median 11,213 ft, 9 wells; wi"
+summit-permico-delaware-2026-12-03,304711 EOG,WCB_2,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop, proximity to PDP (seed: local median 12,822 ft, 22 wells; within Surface "
+summit-permico-midland-2026-12-03,58226,WCA_1,2,kept_box,False,0,"local median 6,865 ft, 3 wells; within 2,650 ft -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,58226,WCB_1,2,kept_box,False,0,"local median 7,128 ft, 11 wells; within 2,650 ft -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,DEAN,2,kept_box,True,0,"REVIEWER (Michael 2026-12-03): cull BOX sticks inside a producer envelope (seed: local median 7,742 ft, 20 wel"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,JM,1,kept_generated,False,1,"local median 7,310 ft, 5 wells; within Surface -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,LSSH,2,kept_generated,False,0,"local median 7,550 ft, 32 wells; within Surface -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,MS,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,WCA_1,2,kept_box,False,0,"local median 8,007 ft, 49 wells; within Surface -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,WCB_1,1,kept_box,False,0,"local median 8,294 ft, 10 wells; within Surface -> COE (unbounded below)"
+summit-permico-midland-2026-12-03,165847 CJM RESOURCES LP,WCD,1,kept_generated,False,0,"local median 9,381 ft, 3 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,12978 OCCIDENTAL,AVA_2,3,kept_box,False,0,"local median 12,139 ft, 3 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,12978 OCCIDENTAL,BS1_S,2,kept_box,False,0,"local median 10,145 ft, 9 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,12978 OCCIDENTAL,BS2_C,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-mvdr-delaware-2026-12-03,12978 OCCIDENTAL,BS2_S,2,off,True,0,"REVIEWER (Michael 2026-12-03): drop (seed: local median 10,844 ft, 19 wells; within Surface -> COE (unbounded "
+summit-mvdr-delaware-2026-12-03,12978 OCCIDENTAL,BS3_C,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop (seed: local median 11,324 ft, 5 wells; within Surface -> COE (unbounded b"
+summit-mvdr-delaware-2026-12-03,155796 OCCIDENTAL,BS1_S,2,off,False,0,"thin control: 2 well(s), local median 8,076 ft"
+summit-mvdr-delaware-2026-12-03,155796 OCCIDENTAL,WCA_2,1,off,True,0,REVIEWER RULE (Michael 2026-12-03): cull BOX sticks inside a producer envelope; the bench's one stick is insid
+summit-mvdr-delaware-2026-12-03,155796 OCCIDENTAL,WCB_2,2,kept_box,False,2,"local median 11,156 ft, 4 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,155796 OCCIDENTAL,WCC,3,off,True,0,"REVIEWER (Michael 2026-12-03): WCB_2 and WCC are essentially the same landing here - drop WCC, keep the 2 WCB_"
+summit-mvdr-delaware-2026-12-03,165842 OCCIDENTAL,BS1_S,1,off,False,0,"thin control: 2 well(s), local median 8,076 ft"
+summit-mvdr-delaware-2026-12-03,165842 OCCIDENTAL,WCA_2,1,off,True,0,REVIEWER RULE (Michael 2026-12-03): one unit per ground - this unit lies inside 155796 OCCIDENTAL (same 6.7 ne
+summit-mvdr-delaware-2026-12-03,165842 OCCIDENTAL,WCB_2,1,off,True,1,REVIEWER RULE (Michael 2026-12-03): one unit per ground - this unit lies inside 155796 OCCIDENTAL (same 6.7 ne
+summit-mvdr-delaware-2026-12-03,165842 OCCIDENTAL,WCC,2,off,True,0,REVIEWER RULE (Michael 2026-12-03): one unit per ground - this unit lies inside 155796 OCCIDENTAL (same 6.7 ne
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,AVA_1,2,kept_box,False,0,"local median 9,557 ft, 5 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,AVA_2,3,kept_box,False,0,"local median 9,898 ft, 5 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,BS1_S,2,kept_box,False,0,"local median 10,104 ft, 8 wells; within Surface -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,BS2_C,3,off,False,0,"thin control: 2 well(s), local median 10,356 ft"
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,BS3_C,1,off,True,0,REVIEWER RULE (Michael 2026-12-03): cull BOX sticks inside a producer envelope; the bench's one stick is insid
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,BS3_S,1,off,True,0,"REVIEWER (Michael 2026-12-03): drop (seed: local median 11,982 ft, 12 wells; within Surface -> COE (unbounded "
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,WCB_1,2,off,False,2,"thin control: 2 well(s), local median 12,860 ft"
+summit-mvdr-delaware-2026-12-03,214534 OCCIDENTAL,WCB_2,3,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,AVA_1,3,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,AVA_2,3,off,False,0,"OPERATOR 2026-12-03: rights are 11,874 ft -> COE; these sticks land at 9,554 ft, above the top of the rights ("
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,BS1_S,1,off,False,1,"local median 11,042 ft is 832 ft outside 11,874 ft -> COE (unbounded below)"
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,BS2_C,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,BS3_C,2,off,False,0,"thin control: 1 well(s), local median 11,563 ft"
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,WCB_1,2,off,False,2,no local offset control (no horizontal wells within 1 mi)
+summit-mvdr-delaware-2026-12-03,304476 OCCIDENTAL,WCB_2,3,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-rrig-midland-2026-12-03,157278 EXXON,DEAN,1,off,False,0,no local offset control (no horizontal wells within 1 mi)
+summit-rrig-midland-2026-12-03,157278 EXXON,JM,3,kept_box,False,0,"local median 8,527 ft, 14 wells; within Surface -> COE (unbounded below)"
+summit-rrig-midland-2026-12-03,157278 EXXON,LSSH,3,kept_box,False,0,"local median 8,928 ft, 15 wells; within Surface -> COE (unbounded below)"
+summit-rrig-midland-2026-12-03,157278 EXXON,MS,2,kept_box,False,0,"local median 8,024 ft, 6 wells; within Surface -> COE (unbounded below)"
+summit-rrig-midland-2026-12-03,157278 EXXON,WCA_1,1,off,True,0,REVIEWER RULE (Michael 2026-12-03): cull BOX sticks inside a producer envelope; the bench's one stick is insid
+summit-rrig-midland-2026-12-03,157278 EXXON,WCD,2,off,False,0,no local offset control (no horizontal wells within 1 mi)
+starlight-2026-11-25,187-186,BS3_S,4,off,False,4,no local offset control (no horizontal wells within 1 mi)
+starlight-2026-11-25,187-186,WCA_2,5,kept_generated,False,0,"local median 10,202 ft, 17 wells; within Surface -> COE (unbounded below)"
+starlight-2026-11-25,187-186,WCB_2,4,kept_generated,False,0,"local median 10,768 ft, 13 wells; within Surface -> COE (unbounded below)"
+starlight-2026-11-25,215-216,WCA_1,1,off,False,0,PDP proximity: all 1 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 4238933003 WCB_1 (seed: loc
+starlight-2026-11-25,215-216,WCA_2,1,off,False,0,PDP proximity: all 1 rows within <= 300 ft vt / <= 800 ft hz / >= 30% alongside of 4238933003 WCB_1 (seed: loc
+snare-2026-12-01,66,BS1_S,2,off,False,0,"thin control: 1 well(s), local median 9,214 ft"
+snare-2026-12-01,66,BS3_C,2,off,False,0,"thin control: 1 well(s), local median 10,408 ft"
+snare-2026-12-01,66,WCA_2,3,off,False,0,edge: 74 ft OUTSIDE the declared window edge; no formation in the DSU name — confirm
+snare-2026-12-01,66,WCB_1,2,kept_generated,False,0,"Michael 2026-12-01: two WCB_1 sticks at 11,409 ft TVD, 1,200 ft well to well, east stick 330 ft off the SE lea"
+snare-2026-12-01,66,WCB_2,3,kept_generated,False,0,"Michael 2026-12-01: one WCB_2 at 11,826 ft TVD staggered between / below the two WCB_1 sticks (seed: thin cont"
