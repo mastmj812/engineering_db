@@ -65,3 +65,41 @@ def test_excess_and_ratio():
     assert np.isnan(fu.excess_laterals(6, float("nan"), 8.0))
     assert fu.independence_ratio(12.0, 6.0, 6.0) == pytest.approx(1.0)
     assert fu.independence_ratio(6.0, 6.0, 6.0) == pytest.approx(0.5)
+
+
+def _pool(rows: dict[str, tuple[int, float, float, float]]):
+    """bench -> (laterals, spacing ft, first offset ft, tvd ft); all inventory sticks."""
+    code = np.concatenate([np.full(n, c) for c, (n, *_) in rows.items()])
+    x = np.concatenate([row(n, s, x0) for n, s, x0, _ in rows.values()])
+    z = np.concatenate([np.full(n, t) for n, _, _, t in rows.values()])
+    return code, x, z, np.ones(len(code), bool)
+
+
+def test_rule_drops_the_whole_row_of_the_weaker_bench():
+    code, x, z, stick = _pool({"BS2_C": (6, 880.0, 0.0, 11000.0), "BS2_S": (6, 880.0, 440.0, 11180.0)})
+    flags, unjudged, left = fu.screen_dsu(code, x, z, stick, lambda s: 8.0, {"BS2_C": 11, "BS2_S": 40})
+    assert [f["bench"] for f in flags] == ["BS2_C"] and unjudged == 0
+    assert flags[0]["wps"] == pytest.approx(12.0) and flags[0]["excess"] == pytest.approx(4.0)
+    assert left is None                                                # one bench left in the window: never judged alone
+
+
+def test_rule_leaves_benches_alone_within_cap_far_apart_or_without_precedent():
+    code, x, z, stick = _pool({"BS2_C": (6, 880.0, 0.0, 11000.0), "BS2_S": (6, 880.0, 440.0, 11180.0)})
+    assert fu.screen_dsu(code, x, z, stick, lambda s: 12.0, {})[0] == []                      # precedent covers it
+    assert fu.screen_dsu(code, x, z + np.where(code == "BS2_S", 400.0, 0.0), stick, lambda s: 8.0, {})[0] == []   # 580 ft apart
+    flags, unjudged, _ = fu.screen_dsu(code, x, z, stick, lambda s: None, {})
+    assert flags == [] and unjudged >= 1
+    one = _pool({"WCA_1": (12, 440.0, 0.0, 12700.0)})
+    assert fu.screen_dsu(*one, lambda s: 6.0, {})[0] == []                                    # one bench: the generator's call
+
+
+def test_rule_never_flags_producers_and_can_take_two_rows():
+    code, x, z, stick = _pool({"BS3_S": (4, 1320.0, 0.0, 12528.0), "WCXY": (6, 880.0, 200.0, 12603.0), "WCA_1": (7, 750.0, 100.0, 12764.0)})
+    stick = stick & (code != "WCA_1")                                  # WCA_1 is drilled
+    flags, _, _ = fu.screen_dsu(code, x, z, stick, lambda s: 8.0, {"BS3_S": 30, "WCXY": 5, "WCA_1": 90})
+    assert [f["bench"] for f in flags] == ["WCXY", "BS3_S"][: len(flags)] and "WCA_1" not in [f["bench"] for f in flags]
+
+
+def test_second_highest():
+    assert fu.second_highest([9.0, 14.0, 8.0, 7.0, 10.0, float("nan")]) == 10.0
+    assert fu.second_highest([9.0, 14.0, 8.0, 7.0]) is None

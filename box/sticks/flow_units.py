@@ -109,3 +109,62 @@ def independence_ratio(combined_wps: float, a_wps: float, b_wps: float) -> float
     independently (full credit each), ~0.5 = one flow unit (either, or the same total split)."""
     s = a_wps + b_wps
     return float("nan") if not (np.isfinite(combined_wps) and np.isfinite(s) and s > 0) else combined_wps / s
+
+
+# ----------------------------------------------------------------------------
+# Rule flow_unit_1 (docs/box_sticks/flow-units-2026-12-08/BARS.md)
+# ----------------------------------------------------------------------------
+
+RULE = "flow_unit_1"
+RULE_WINDOW_FT = 300.0
+RULE_TOL_LATERALS = 1.0     # a window is over when it holds at least this many laterals more than its cap allows
+RULE_MIN_PRECEDENT = 5      # DSUs with a drilled density needed before a cap is read
+
+
+def second_highest(v: list[float], rank: int = 2) -> float | None:
+    """The cap statistic: the local maximum after dropping the single highest DSU (rank 2; rank 1 = the plain maximum,
+    for sensitivity only). None below RULE_MIN_PRECEDENT."""
+    v = sorted(a for a in v if np.isfinite(a))
+    return None if len(v) < RULE_MIN_PRECEDENT else float(v[-rank])
+
+
+def worst_window(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray, active: np.ndarray, cap_of, height_ft: float = RULE_WINDOW_FT) -> tuple[dict | None, int]:
+    """The window with the largest excess over its cap among windows holding inventory sticks of >= 2 benches.
+    cap_of(frozenset of bench codes) -> laterals per section, or None when there is no precedent. Returns (window or
+    None, windows not judged for lack of precedent)."""
+    best, unjudged = None, 0
+    for top in np.unique(z[active]):
+        m = active & (z >= top) & (z <= top + height_ft)
+        if len(set(code[m & stick])) < 2:
+            continue
+        w = developed_width_ft(x[m])
+        if not np.isfinite(w):
+            continue
+        cap = cap_of(frozenset(code[m]))
+        if cap is None:
+            unjudged += 1
+            continue
+        ex = excess_laterals(int(m.sum()), w, cap)
+        if best is None or ex > best["excess"]:
+            best = {"top_ft": float(top), "mask": m, "laterals": int(m.sum()), "width_ft": w, "cap_wps": cap, "wps": int(m.sum()) * FT_PER_MI / w, "excess": ex}
+    return best, unjudged
+
+
+def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray, cap_of, weakness: dict[str, int],
+               height_ft: float = RULE_WINDOW_FT, tol: float = RULE_TOL_LATERALS) -> tuple[list[dict], int, dict | None]:
+    """Rule flow_unit_1 on one DSU's pool (inventory stick laterals + producers, all with a depth). Returns (one dict per
+    bench row flagged, in order, windows never judged, the worst window left). Whole rows give way: every inventory
+    stick of the bench with the fewest drilled wells nearby (weakness), ties to fewer laterals in the window, then deeper."""
+    code, x, z, stick = np.asarray(code), np.asarray(x, float), np.asarray(z, float), np.asarray(stick, bool)
+    active = np.ones(len(code), bool)
+    out: list[dict] = []
+    while True:
+        win, unjudged = worst_window(code, x, z, stick, active, cap_of, height_ft)
+        if win is None or win["excess"] < tol:
+            return out, unjudged, win
+        m = win["mask"]
+        cands = sorted(set(code[m & stick]), key=lambda c: (weakness.get(c, 0), int((m & stick & (code == c)).sum()), -float(np.median(z[m & (code == c)]))))
+        gone = cands[0]
+        out.append({"bench": gone, "top_ft": win["top_ft"], "benches": "+".join(sorted(set(code[m]))), "laterals": win["laterals"], "wps": win["wps"],
+                    "cap_wps": win["cap_wps"], "excess": win["excess"], "drilled_nearby": int(weakness.get(gone, 0))})
+        active &= ~(stick & (code == gone))

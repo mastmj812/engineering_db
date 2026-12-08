@@ -1,0 +1,5 @@
+basin,pad_id,step,bench,top_ft,benches,laterals,wps,cap_wps,excess,drilled_nearby
+delaware,11341,703,BS3_S,12527.9,BS3_S+WCA_1+WCXY,17,17.61,10.21,7.14,34
+delaware,11341,704,WCXY,12602.9,WCA_1+WCXY,13,13.62,9.2,4.22,37
+delaware,11341,705,BS2_C,11002.0,BS2_C+BS2_S,12,12.69,8.45,4.01,21
+delaware,11341,706,WCB_2,13065.0,WCB_1+WCB_2,8,8.54,5.08,3.25,14
