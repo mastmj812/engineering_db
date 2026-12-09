@@ -291,6 +291,24 @@ Writes `proposal.json`, `proposal.md`, `thresholds.snapshot.yaml`. Per unit:
   `in_window | edge (within 200 ft of a boundary) | out | no_window |
   no_depth`. Landing TVD is always offset-well medians, never tops. A bench
   with < 3 real-depth wells is marked thin control.
+- **Flow-unit screen at gate 2** (config v20, 2026-12-09; Michael, David / Goliath):
+  BOX sets density one bench at a time, so adjacent benches each get full
+  credit. The warehouse stores a screen on the record stick sets
+  (`box.stick_screen_record`, rule `flow_unit_3`): whole bench rows flagged
+  where a 300 ft TVD window of the BOX DSU plans 2 or more laterals above the
+  most drilled in those benches within 5 mi. On a FIRST propose a bench whose
+  BOX sticks in the unit are ALL flagged seeds OFF, with the screen's numbers
+  and the alternate row in its why; a bench flagged in part keeps its seed
+  (flag only). The bench table's "Flow-unit screen" column shows it either way.
+  Turning a flagged bench on in `benches.yaml` IS the recorded override; the
+  page then says "ON: reviewer override" and lists it under "Needs a look".
+  Reading the column: `either/or with X` = a substitute bench could give way
+  in its place (he keeps the stronger-performing one, checked on offsets in
+  anduin); `BS3_S or WCXY: reviewer's choice` = no order holds between those
+  two; the "laterals over" number is what he would THIN by where both rows
+  have precedent (thinning is a hand edit of the bench's `spacing_ft`, the screen
+  only drops whole rows). Flagged sticks are still inventory and still
+  forecast: the screen changes the seed, never the warehouse.
 - **Gate 2 — location source per (unit × bench)** (Michael, 2026-09-25; on
   BOX sticks since config v18, 2026-11-25):
   keep a bench's BOX sticks ONLY when every stick is inside the

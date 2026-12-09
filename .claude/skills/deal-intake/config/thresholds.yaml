@@ -1,7 +1,12 @@
 # deal-intake gate thresholds — VERSIONED. Bump config_version on ANY value
 # change and record it in the dossier snapshot; never hardcode a threshold in
 # pipeline logic. Provisional values are marked; calibrate, don't trust.
-config_version: 19                # v19 2026-12-01: FAULT CONTEXT (faults:, dealintake/faults.py; report-only) — mapped fault
+config_version: 20                # v20 2026-12-09: FLOW-UNIT SCREEN at gate 2 (flow_screen:, dealintake/flow_screen.py) — the
+                                  #    stored BOX screen (box.stick_screen_record, sql/81, rule flow_unit_3) flags whole
+                                  #    bench rows where a 300 ft window plans 2+ laterals over the most drilled within
+                                  #    5 mi. A first propose seeds a wholly flagged bench OFF (reason + alternate in
+                                  #    its why); turning it on is the recorded override (Michael, David / Goliath)
+                                  # v19 2026-12-01: FAULT CONTEXT (faults:, dealintake/faults.py; report-only) — mapped fault
                                   #    traces vs our sticks and the cohort: crosses / near / clear beside performance;
                                   #    nothing selected or saved on it (Michael, Snare)
                                   # v18 2026-11-25: LOCATIONS = BOX STICKS (box.location_stick, record set, counts as
@@ -323,6 +328,13 @@ swd:                              # SWD context from C4 (v11, 2026-10-13; Michae
   min_cum_mmbbl: 5.0              # an injector counts as exposure only above this cumulative (H-10 since 2015)
   poor_frac_of_median: 0.5        # cohort well is 'poor' at or below this x the cohort median EUR/1,000 ft;
                                   # poor AND exposed -> 'suspect' (flag + table row), nothing else
+
+flow_screen:                      # BOX flow-unit screen at gate 2 (v20, 2026-12-09; Michael, David / Goliath).
+  # The screen itself is scored and stored in the warehouse (engineering_db scripts.box_stick_screen_store);
+  # nothing here re-scores it. Flagged sticks are still inventory and keep their forecasts.
+  enabled: true
+  seed_off_share: 1.0             # a bench seeds OFF when this share of its BOX sticks in the unit is flagged
+                                  # (1.0 = all of them); below it the bench keeps its seed and the why says so
 
 faults:                           # fault context (v19, 2026-12-01; Michael, Snare). Reported, never selected on.
   # He overlays these layers in anduin and compares wells that CROSS a trace with wells that do not.

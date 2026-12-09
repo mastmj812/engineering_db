@@ -43,6 +43,7 @@ from dealintake import (
     box_record,
     cohort_qc,
     faults,
+    flow_screen,
     proximity,
     spacing,
     split_test,
@@ -671,7 +672,8 @@ def propose(
             prox = ProximityRule.build(u, pl.azimuth_deg, pdp_near, cfg.raw)
             review_geoms[pc["label"]] = {
                 "box": [{"stick_id": s["stick_id"], "bench": s["formation_blueox"] or "(unmapped)",
-                         "well_type": s["well_type"], "relation": s["relation"], "wkt": s["geom"].wkt} for s in sticks],
+                         "well_type": s["well_type"], "relation": s["relation"], "flow_flagged": bool(s.get("flow_choice")),
+                         "wkt": s["geom"].wkt} for s in sticks],
                 "pdp": pdp_near,
             }
             gate2 = {}
@@ -695,6 +697,14 @@ def propose(
                     azimuth_tol_deg=float(cfg["alignment"]["azimuth_tolerance_deg"]),
                     lateral_tol=cfg.lateral_tolerance(basin),
                 ))
+            # Flow-unit screen (config v20): the bench's BOX sticks flagged by the stored screen.
+            # A FIRST propose seeds a wholly flagged bench off; a reviewer's file is never touched.
+            fcfg = cfg.raw.get("flow_screen") or {}
+            flow = flow_screen.bench_flags(sticks) if fcfg.get("enabled", True) else {}
+            for b, f in flow.items():
+                gate2.setdefault(b, {})["flow_screen"] = f
+            if flow and (not reviewed or reviewed.get(pc["label"]) is None):
+                flow_screen.apply_to_seed(bench_seed, flow, float(fcfg.get("seed_off_share", 1.0)))
             # Gunbarrel preview (Michael, 2026-09-28): how many infill sticks per
             # landing zone the seed implies, and where they sit against the
             # existing wells — so topfill/underfill calls are made on the review
