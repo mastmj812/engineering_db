@@ -86,19 +86,23 @@ class Precedent:
     def cap_fn(self, basin: str, cx: float, cy: float):
         near = [[self.keys[basin][j] for j in self.tree[basin].query_ball_point([cx, cy], r * MI)] for r in RADII_MI] if basin in self.tree else [[], []]
         memo: dict[frozenset, tuple] = {}
+        setter: dict[frozenset, int | None] = {}
 
         def cap_of(S: frozenset) -> float | None:
             if S not in memo:
                 memo[S] = (None, 0, None, None)
                 for r, ks in zip(RADII_MI, near, strict=True):
-                    v = [a for a in (self.drilled(k, S) for k in ks) if np.isfinite(a)]
+                    kv = [(a, k) for a, k in ((self.drilled(k, S), k) for k in ks) if np.isfinite(a)]
+                    v = [a for a, _ in kv]
                     c = fu.second_highest(v, self.rank)
                     if c is not None:
                         memo[S] = (c, len(v), r, fu.second_highest(v, 2))
+                        setter[S] = min((int(k[1]) for a, k in kv if a == c), default=None)   # the drilled DSU the cap is read at (lowest id on a tie)
                         break
             return memo[S][0]
 
         cap_of.memo = memo  # type: ignore[attr-defined]
+        cap_of.setter = setter  # type: ignore[attr-defined]
         return cap_of
 
 
@@ -139,7 +143,8 @@ def screen(L: pd.DataFrame, P: dict, height_ft: float = fu.RULE_WINDOW_FT, tol: 
         gone = {r["bench"] for r in rows}
         for r in rows:
             _, n, rad, second = cap_of.memo[frozenset(r["benches"].split("+"))]
-            log.append({"basin": basin, "pad_id": pad, "step": len(log), **r, "cap_dsus": n, "cap_radius_mi": rad, "cap_second": second})
+            log.append({"basin": basin, "pad_id": pad, "step": len(log), **r, "cap_dsus": n, "cap_radius_mi": rad, "cap_second": second,
+                        "cap_pad_id": cap_of.setter.get(frozenset(r["benches"].split("+")))})
         hit = g[stick & np.isin(code, list(gone))]
         flags.append(hit[["id", "basin", "pad_id", "code", "z_ft", "x_ft"]])
         dsu.append({"basin": basin, "pad_id": pad, "stick_laterals": int(stick.sum()), "flagged_laterals": len(hit), "rows_flagged": len(rows),
