@@ -79,15 +79,21 @@ def box_sticks(conn, unit: BaseGeometry, buffer_ft: float = 1320.0) -> list[dict
     `geom` is the stick's producing legs (a MultiLineString: one leg, or two for
     a U-turn); `ll_ft` is the completed lateral (both legs of a U-turn);
     `spacing_ft` is the stick's own planned leg-to-leg spacing and
-    `spacing_band` the distance band of the wells it was set from."""
+    `spacing_band` the distance band of the wells it was set from.
+    `flow_*` = the flow-unit screen of the record screens (box.stick_screen_record,
+    sql/81): NULL on a stick that is not flagged. Flagged sticks are still inventory;
+    what the flag does at gate 2 is dealintake.flow_screen's."""
     rows = _rows(conn, """
         SELECT s.location_id AS stick_id, s.set_id, s.well_name, s.well_type, s.n_legs,
                s.formation_blueox, s.basin, s.target_tvd_ft AS tvd, s.completed_lateral_ft AS ll_ft,
                s.spacing_ft, s.spacing_band, COALESCE(st.status, 'open') AS recon_status,
+               fs.choice AS flow_choice, fs.alternate_benches AS flow_alternates, fs.laterals_over AS flow_laterals_over,
+               fs.reason AS flow_reason, fs.rule AS flow_rule,
                extensions.ST_AsText(s.legs_geom) AS wkt
         FROM box.location_stick s
         JOIN box.location_set ls ON ls.set_id = s.set_id AND ls.is_record
         LEFT JOIN curated.box_location_status st ON st.set_id = s.set_id AND st.location_id = s.location_id
+        LEFT JOIN box.stick_screen_record fs ON fs.set_id = s.set_id AND fs.location_id = s.location_id
         WHERE (st.location_id IS NULL OR st.counts_as_inventory)
           AND extensions.ST_DWithin(s.legs_geom::extensions.geography,
                                     extensions.ST_GeomFromText(%(u)s, 4326)::extensions.geography,

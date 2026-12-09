@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from shapely import wkt as shp_wkt
 from shapely.geometry import shape
 
-from dealintake import spacing
+from dealintake import flow_screen, spacing
 from dealintake.geo import positive_offset_bearing
 from dealintake.select_wells import bench_code
 
@@ -61,6 +61,18 @@ def culled_rows(gb: dict[str, Any]) -> list[tuple[str, float, list[float], bool]
     for b, s in (gb.get("culled_benches") or {}).items():
         out.append((b, float(s["tvd_ft"]), [x["offset_ft"] for x in s.get("culled") or []], True))
     return out
+
+
+def flow_cell(b: str, gg: dict[str, Any], on: bool) -> Any:
+    """The bench table's flow-unit screen column: the stored BOX screen's read of this bench's sticks in the unit."""
+    f = gg.get("flow_screen")
+    if not f:
+        return "—"
+    whole = f["flagged"] == f["box_sticks"]
+    t = str(_chip("flagged" if whole else "flagged in part", "#b45309")) + f'<br><span class="meta">{_esc(flow_screen.describe(b, f))}</span>'
+    if on and whole:
+        t += '<br><span class="meta"><b>ON: reviewer override</b></span>'
+    return _Raw(t)
 
 
 def proximity_cell(b: str, gb: dict[str, Any]) -> str:
@@ -521,7 +533,9 @@ def render(run_dir: Path) -> Path:
     for u in units:
         seed = u.get("bench_seed") or {}
         on = [b for b, r in seed.items() if r["evaluate"]]
-        look = [b for b, r in seed.items() if r["why"].startswith(("edge", "thin", "PDP proximity"))]
+        look = [b for b, r in seed.items() if r["why"].startswith(("edge", "thin", "PDP proximity", flow_screen.WHY_PREFIX))]
+        look += [f"{b} (ON against the flow-unit screen)" for b in flow_screen.overrides(
+            on, {b: g["flow_screen"] for b, g in (u.get("gate2") or {}).items() if g.get("flow_screen")}) if b not in look]
         look += [f"{b} (PDP proximity)" for b in proximity_look(u.get("gunbarrel") or {}) if b not in look]
         look += spacing_look(u)
         summary.append([_Raw(f'<a href="#{_esc(u["label"])}">{_esc(name[u["label"]])}</a>'), f"{u['area_ac']:,.0f}",
@@ -587,11 +601,11 @@ def render(run_dir: Path) -> Path:
                 loc = _Raw(str(_chip("BOX", "#7c3aed") if gg.get("source") == "box" else _chip("generate", "#db2777"))
                            + (f'<br><span class="meta">{_esc(gg.get("reason"))}</span>' if gg.get("reason") else ""))
             rows.append([_chip(b, _color(b)), tvd, r.get("status", "—"), pdp3.get(b, 0), in_unit.get(b, 0), box_cell, loc,
-                         spacing_cell(b, u, on), proximity_cell(b, u.get("gunbarrel") or {}),
+                         spacing_cell(b, u, on), proximity_cell(b, u.get("gunbarrel") or {}), flow_cell(b, gg, on),
                          _chip("ON", "#059669") if on else _chip("off", "#9ca3af"),
                          _Raw(f'<span class="why">{_esc(st["why"] if st else "not a target bench")}</span>')])
         p.append(_table(["Bench", "Local TVD", "vs window", "Offset PDP ≤3 mi", "PDP in unit", "BOX sticks",
-                         "Locations", "Row spacing", "PDP proximity", "Scope", "Why"], rows))
+                         "Locations", "Row spacing", "PDP proximity", "Flow-unit screen", "Scope", "Why"], rows))
     p.append("</body></html>")
     out = run_dir / "review.html"
     out.write_text("\n".join(p), encoding="utf-8")
