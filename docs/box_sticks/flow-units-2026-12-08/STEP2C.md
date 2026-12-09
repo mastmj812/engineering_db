@@ -73,6 +73,29 @@ row: `AGREE`, `SWAP <bench>`, `KEEP ALL`, or `OTHER: <what you would do>`.
 Card 6 (Delaware DSU 13491) is worth a look for the WCXY order: WCXY yields there although BOX forecasts it the
 strongest of the three (75.4 against 66.6 BS3_S and 54.5 WCA_1 Mbbl per 1,000 ft).
 
+## 4a. H11 scored (Michael, 2026-12-09): 10 of 12, bar met with no margin
+
+Verdicts in `flow_unit_3/cards/cards.csv`. Ten `AGREE` (cards 1-6, 8, 9, 11, 12), including both WCXY-yields cards
+(2 and 6; on 6 BOX forecasts WCXY the strongest of the three, and he still agrees). Two are not the rule's answer,
+and both are THINNING, the same miss as the WCB_2 + WCC window on old card 7:
+
+| Card | DSU | Rule | Michael | In laterals |
+|---|---|---|---|---|
+| 7 | Delaware 13886 | WCB_1 row flagged (3 sticks) | "KEEP WCB_1, DROP 3 WCA_1" | WCA_1 5 -> 2 sticks; WCB_1 3 kept; 3 WCA_2 producers. Window 11 -> 8 |
+| 10 | Midland 22316 | JM row flagged (6 sticks) | "5 LSSH, 4 JM" | LSSH 7 -> 5, JM 6 -> 4. Window 13 -> 9 |
+
+On both the rule and the reviewer agree the window is over and by about how much (rule: 2.9 and 3.5 laterals over;
+he removes 3 and 4). They differ on where the laterals come out. Thinning a row re-spaces it, which needs a forecast
+re-run, so it stays deferred; a whole-row flag is the nearest thing that does not. Across the 24 cards scored on the
+two rules, 3 windows are thinning cases.
+
+Card 11 (Midland 22909), discussed before the verdict: the two eastern MS sticks sit 453 and 563 ft sideways of JM
+producer 4200348178, 188 ft above it. They are outside the generator's no-place envelope (Midland stacked box:
+150-350 ft vertical, 300 ft sideways), are open inventory and are forecast in run 38 (533 and 535 Mbbl). He agreed
+the window is too dense as planned; verdict `AGREE` (JM row).
+
+H13 (old card 7 redrawn, `rescore_card07`) is still unscored.
+
 ## 5. Decisions for Michael at this gate
 
 1. Score the 12 new cards.
