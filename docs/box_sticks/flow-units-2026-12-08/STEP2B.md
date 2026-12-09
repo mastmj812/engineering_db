@@ -100,3 +100,19 @@ wells of other benches are faded. The caption states the window, its density, th
 3. G10 as written fails. The proposed reading: an alternate is named only when the swap would act on the same
    window. If accepted, G10 is restated, not waived.
 4. Step 3 (storing the flag) stays unstarted until G11 is scored.
+
+## 8. G11 scored (Michael, 2026-12-09)
+
+Verdicts in `flow_unit_2/cards/cards.csv`: **10 agree, 1 disagree (card 7), 1 discuss (card 11)**. Bar >= 10 of 12:
+**met, with no margin** ("discuss" is not counted as agree).
+
+- **Card 7 (Delaware DSU 15020), disagree: "4 WCB_2, 3 WCC. 0 WCXY, 6 WCA_1".** Two separate findings.
+  1. BS3_S + WCA_1 + WCXY window: the rule flagged WCA_1 (the pooled BS3_S + WCXY pair outranked it on drilled
+     wells). Michael drops WCXY and keeps WCA_1 and BS3_S, the same call as David / Goliath. Neither variant in
+     section 4 produces it (both flag BS3_S). Pooling BS3_S / WCXY must not let the pair outrank WCA_1.
+  2. WCB_2 + WCC window: the rule flagged the WCB_2 row whole. Michael thins both rows (4 + 3) instead. Thinning
+     changes `spacing_ft`, so it needs a forecast re-run: outside what a whole-row flag can express, deferred by his
+     standing instruction.
+- **Card 11 (Midland DSU 20919, MS flagged in JM + MS): discuss.** Open.
+- Michael's working method on the either/or cards (card 2): pick the stronger-performing bench of a substitute
+  target from offset production. The rule picks by depth standoff. Not changed here.
