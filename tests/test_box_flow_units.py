@@ -144,3 +144,30 @@ def test_pooled_pair_alone_in_the_window_gives_up_the_smaller_row():
 def test_rule_versions():
     assert fu.RULES["flow_unit_1"] == {"tol": fu.RULE_TOL_LATERALS, "rank": 2, "targets": False}
     assert fu.RULES["flow_unit_2"] == {"tol": 2.0, "rank": 1, "targets": True}
+
+
+# ---- flow_unit_3: WCXY yields, alternates only inside the window (BARS3.md) ----
+
+
+def test_flow_unit_3_wcxy_yields_to_wca_1_whatever_the_well_counts():
+    r = fu.RULES["flow_unit_3"]
+    code, x, z, stick = _pool({"BS3_S": (4, 1320.0, 0.0, 12528.0), "WCXY": (6, 880.0, 200.0, 12603.0), "WCA_1": (7, 750.0, 100.0, 12764.0)})
+    weak = {"BS3_S": 34, "WCXY": 300, "WCA_1": 20}                     # WCA_1 is the weakest on wells: WCXY still goes
+    flags, _, _ = fu.screen_dsu(code, x, z, stick, lambda s: 12.0, weak, tol=r["tol"], target_of=fu.targets(r["substitutes"]["delaware"]),
+                                yields=r["yields"]["delaware"], alternates=r["alternates"]["delaware"])
+    assert flags[0]["bench"] == "WCXY" and flags[0]["yields_to"] == "BS3_S+WCA_1" and flags[0]["alternate"] == "BS3_S"
+    assert "WCA_1" not in [f["bench"] for f in flags[:1]]
+
+
+def test_flow_unit_3_names_no_alternate_outside_the_window():
+    r = fu.RULES["flow_unit_3"]
+    # the window that is over is WCXY + WCA_1; BS3_S sits 400 ft above and is not in it
+    code, x, z, stick = _pool({"BS3_S": (4, 1320.0, 0.0, 12200.0), "WCXY": (6, 880.0, 200.0, 12603.0), "WCA_1": (7, 750.0, 100.0, 12764.0)})
+    flags, _, _ = fu.screen_dsu(code, x, z, stick, lambda s: 9.0, {}, tol=r["tol"], yields=r["yields"]["delaware"], alternates=r["alternates"]["delaware"])
+    assert flags[0]["bench"] == "WCXY" and flags[0]["alternate"] == "" and flags[0]["yields_to"] == "WCA_1"
+
+
+def test_flow_unit_3_no_longer_pools_bs3_s_with_wcxy():
+    t = fu.targets(fu.RULES["flow_unit_3"]["substitutes"]["delaware"])
+    assert "BS3_S" not in t and "WCXY" not in t and t["WCB_2"] == frozenset({"WCB_1", "WCB_2", "WCC"})
+    assert fu.RULES["flow_unit_3"]["precedent_ft"] == 350.0

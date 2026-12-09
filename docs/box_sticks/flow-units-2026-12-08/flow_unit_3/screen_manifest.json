@@ -1,0 +1,149 @@
+{
+ "rule": "flow_unit_3",
+ "window_ft": 300.0,
+ "tol_laterals": 2.0,
+ "cap": "maximum",
+ "targets": {
+  "delaware": [
+   [
+    "WCB_1",
+    "WCB_2"
+   ],
+   [
+    "WCB_2",
+    "WCC"
+   ]
+  ],
+  "midland": [
+   [
+    "WCB_2",
+    "WCC"
+   ]
+  ]
+ },
+ "precedent_ft": 350.0,
+ "yields": {
+  "delaware": {
+   "WCXY": [
+    "BS3_S",
+    "WCA_1"
+   ]
+  }
+ },
+ "vs_flow_unit_1": {
+  "flow_unit_1": {
+   "flow_unit_1": 11098,
+   "flow_unit_3": 4237,
+   "in_both": 3479,
+   "new": 758,
+   "dropped": 7619
+  },
+  "flow_unit_2": {
+   "flow_unit_2": 4808,
+   "flow_unit_3": 4237,
+   "in_both": 4042,
+   "new": 195,
+   "dropped": 766
+  }
+ },
+ "dsus_with_sticks": 7923,
+ "dsus_flagged": 973,
+ "bench_rows_flagged": 1142,
+ "flagged_sticks": 4237,
+ "inventory_sticks": 78667,
+ "flagged_sticks_pct": 5.385994127143529,
+ "flagged_oil_mmbbl": 2097.9988701922807,
+ "inventory_oil_mmbbl": 33827.197448403596,
+ "flagged_sticks_with_forecast": 3903,
+ "dsus_with_unjudged_windows": 2,
+ "second_look_600ft": {
+  "alone_flagged_laterals": 10046,
+  "after_300ft_rule_more_laterals": 5946
+ },
+ "bars": {
+  "F1": {
+   "flagged_of_sticks": {
+    "BS1_S": "0 of 4",
+    "BS2_C": "6 of 6",
+    "BS2_S": "0 of 6",
+    "BS3_C": "0 of 4",
+    "BS3_S": "0 of 4",
+    "WCA_1": "0 of 7",
+    "WCB_1": "0 of 4",
+    "WCB_2": "0 of 4",
+    "WCXY": "6 of 6"
+   },
+   "pass": true
+  },
+  "F2": {
+   "flagged_in_kept": {
+    "BS2_S": 0,
+    "BS3_C": 0,
+    "BS3_S": 0,
+    "WCA_1": 0
+   },
+   "pass": true
+  },
+  "F3": {
+   "kept_rows": 33,
+   "kept_rows_flagged": 2,
+   "pct": 6.0606060606060606,
+   "pass": true
+  },
+  "F4": {
+   "off_rows": 106,
+   "off_rows_flagged": 10,
+   "reviewer_call_rows": 43,
+   "reviewer_call_rows_flagged": 3
+  },
+  "F5": {
+   "delaware": {
+    "inventory_laterals": 53782,
+    "flagged_laterals": 3118,
+    "pct": 5.797478710349187
+   },
+   "midland": {
+    "inventory_laterals": 36524,
+    "flagged_laterals": 1560,
+    "pct": 4.271164166027817
+   },
+   "pass": true
+  },
+  "F6": {
+   "dsus_left_over": 0,
+   "pass": true
+  },
+  "F7": {
+   "flagged_not_inventory": 0,
+   "sticks_partly_flagged": 0,
+   "pass": true
+  },
+  "F8": {
+   "digests": [
+    "18c240ea6da7354cbe1589622699f8f329873c0738a1d1a56e9bfe924f5731ac",
+    "18c240ea6da7354cbe1589622699f8f329873c0738a1d1a56e9bfe924f5731ac"
+   ],
+   "pass": true
+  },
+  "F9": {
+   "dsus_losing_all": 0,
+   "pass": true
+  },
+  "F10": {
+   "unit_wcxy_alternate": "",
+   "flags_with_alternate": 355,
+   "alternates_that_clear": 349,
+   "flags_without": 787,
+   "pass": true,
+   "alternates_inside_window": true
+  },
+  "F12": {
+   "rows_flagged": 1142,
+   "rows_on_an_outlier_cap": 83,
+   "pct": 7.267950963222416,
+   "median_gap": 0.5171777703931006,
+   "flagged_sticks_at_second_highest": 7111
+  }
+ },
+ "all_bars_pass": true
+}

@@ -114,11 +114,13 @@ def weakness_fn(u: pd.DataFrame):
 
 
 def screen(L: pd.DataFrame, P: dict, height_ft: float = fu.RULE_WINDOW_FT, tol: float = fu.RULE_TOL_LATERALS, rank: int = 2,
-           pooled: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+           pooled: bool = False, rule: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """(flagged stick laterals, one row per bench row flagged, one row per DSU with sticks). pooled = substitute benches
-    count as one target (fu.SUBSTITUTES)."""
-    tg = {b: fu.targets(v) for b, v in fu.SUBSTITUTES.items()} if pooled else {}
-    prec = Precedent(L, P["pads"], height_ft, rank)
+    count as one target (fu.SUBSTITUTES, or the rule's own list). rule = a fu.RULES entry: its precedent window, yield
+    order and alternates."""
+    rule = rule or {}
+    tg = {b: fu.targets(v) for b, v in rule.get("substitutes", fu.SUBSTITUTES).items()} if pooled else {}
+    prec = Precedent(L, P["pads"], max(height_ft, rule.get("precedent_ft", height_ft)), rank)
     weak = weakness_fn(P["u"])
     Lz = L[L["in_section"] & np.isfinite(L["z_ft"]) & ((L["kind"] == "well") | L["inventory"])]
     flags, log, dsu = [], [], []
@@ -132,7 +134,8 @@ def screen(L: pd.DataFrame, P: dict, height_ft: float = fu.RULE_WINDOW_FT, tol: 
         t_of = tg.get(basin) or None
         benches = set(code[stick])
         benches |= {m for c in benches for m in (t_of or {}).get(c, ())}
-        rows, unjudged, left = fu.screen_dsu(code, x, z, stick, cap_of, weak(basin, cx, cy, benches), height_ft, tol, t_of)
+        rows, unjudged, left = fu.screen_dsu(code, x, z, stick, cap_of, weak(basin, cx, cy, benches), height_ft, tol, t_of,
+                                             rule.get("yields", {}).get(basin), rule.get("alternates", {}).get(basin))
         gone = {r["bench"] for r in rows}
         for r in rows:
             _, n, rad, second = cap_of.memo[frozenset(r["benches"].split("+"))]
@@ -211,14 +214,18 @@ def _gunbarrel(ax, rows, S: frozenset, bands: list[float]) -> None:
 
 
 def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFrame, runs: list[Path], n: int, rank: int, rule: str,
-          eur: pd.DataFrame | None = None) -> pd.DataFrame:
+          eur: pd.DataFrame | None = None, seed: int = CARD_SEED, exclude: Path | None = None) -> pd.DataFrame:
     """G11: n cards from flagged DSUs that host no deal-run unit (2/3 Delaware, 1/3 Midland, at least a quarter with an
     alternate; fixed seed). Each card = a map of the neighbourhood (wells of the window's benches in bench colour, every
     developed DSU labelled with the density it drilled in those benches), the DSU's gunbarrel, the gunbarrels of the DSU
     that sets the cap and of the two nearest developed DSUs (lettered on the map), and where BOX sits in the local
     distribution."""
-    rng = np.random.default_rng(CARD_SEED)
+    rng = np.random.default_rng(seed)
     skip = deal_pads(runs, P["box"])
+    if exclude is not None:                                              # DSUs already scored on an earlier card set
+        ex = pd.read_csv(exclude)
+        skip |= set(zip(ex["basin"], ex["pad_id"], strict=True))
+    prec_ft = fu.RULES[rule].get("precedent_ft", fu.RULE_WINDOW_FT)
     d = log.groupby(["basin", "pad_id"]).agg(rows=("bench", "size"), alt=("alternate", lambda a: bool((a != "").any()))).reset_index()
     d = d[[(b, p) not in skip for b, p in zip(d["basin"], d["pad_id"], strict=True)]].sort_values(["basin", "pad_id"]).reset_index(drop=True)
     want = {"delaware": round(n * 2 / 3), "midland": n - round(n * 2 / 3)}
@@ -230,7 +237,7 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         pick += list(rng.choice(pool, size=max(0, min(k - have, len(pool))), replace=False))
     chosen = d.loc[pick[:n]].sort_values(["basin", "pad_id"]).reset_index(drop=True)
 
-    prec = Precedent(L, P["pads"], fu.RULE_WINDOW_FT, rank)
+    prec = Precedent(L, P["pads"], prec_ft, rank)
     pads = P["pads"].set_index(["basin", "pad_id"])
     u = P["u"]
     op = u.drop_duplicates("api10").set_index("api10")["operator"]
@@ -309,7 +316,7 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         ax.set_xlabel("miles east of the DSU centre (north up)")
         ax.set_title(f"Card {i + 1}: {basin.title()} DSU {pad} ({me['pad_name']}), outlined bold\n"
                      f"Coloured lines = producing wells of {' + '.join(sorted(S, key=order[basin].index))}; grey = wells of other benches.\n"
-                     f"Numbers = laterals per section each DSU DRILLED in those benches within 300 ft of TVD.\n"
+                     f"Numbers = laterals per section each DSU DRILLED in those benches within {prec_ft:.0f} ft of TVD.\n"
                      f"A / B / C = the gunbarrels at right. Dashed ring = {rad:.0f} mi (where the cap is read).", fontsize=9.5, loc="left")
 
         # ---- gunbarrels ----
@@ -332,6 +339,9 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         for pax, prow, title, pb_ in panels:
             _gunbarrel(pax, prow, S, pb_)
             pax.set_title(title, fontsize=8.5)
+        xlim = max(3300.0, 250.0 + max(abs(r[1]) for _, prow, *_ in panels for r in prow))      # a 2-mile-wide DSU must not be clipped
+        for pax, *_ in panels:
+            pax.set_xlim(-xlim, xlim)
         panels[0][0].set_ylim(max(zs) + 200, min(zs) - 200)
         panels[0][0].set_ylabel("landing TVD, ft")
         for pax, *_ in panels[1:]:
@@ -366,7 +376,9 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         lines = []
         for _, r in lg.iterrows():
             t = (f"{r['bench']} row flagged ({int(((g['code'] == r['bench']) & (g['kind'] == 'stick')).sum())} laterals): the {r['benches'].replace('+', ' + ')} window plans {int(r['laterals'])} laterals = "
-                 f"{r['wps']:.1f} per section; the most drilled nearby is {r['cap_wps']:.1f} ({r['excess']:.1f} laterals over). {r['bench']}'s target has {int(r['drilled_nearby'])} drilled wells within 5 mi, the fewest in the window.")
+                 f"{r['wps']:.1f} per section; the most drilled nearby is {r['cap_wps']:.1f} ({r['excess']:.1f} laterals over). "
+                 + (f"{r['bench']} gives way to {str(r['yields_to']).replace('+', ' and ')} by the stated order." if isinstance(r.get("yields_to"), str) and r.get("yields_to")
+                    else f"{r['bench']}'s target has {int(r['drilled_nearby'])} drilled wells within 5 mi, the fewest in the window."))
             if isinstance(r["alternate"], str) and r["alternate"]:
                 t += f" EITHER/OR: flagging {r['alternate'].replace('+', ' or ')} instead " + ("also clears it." if r["alternate_clears"] else "would NOT clear it.")
             lines.append(t)
@@ -390,23 +402,24 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
     return t
 
 
-def redraw_cards(out: Path, cache: Path, runs: list[Path], n: int, rule: str) -> None:
+def redraw_cards(out: Path, cache: Path, runs: list[Path], n: int, rule: str, seed: int = CARD_SEED, exclude: Path | None = None) -> None:
     """Redraw the cards only (same seed, same DSUs); the scored outputs in out/ are not rewritten."""
     cfg = fu.RULES[rule]
     P = s1.pull(cache)
     L = s1.laterals(P)
-    F, log, _ = screen(L, P, tol=cfg["tol"], rank=cfg["rank"], pooled=cfg["targets"])
-    cards(out, L, P, F, log, runs, n, cfg["rank"], rule, pull_eur(cache))
+    F, log, _ = screen(L, P, tol=cfg["tol"], rank=cfg["rank"], pooled=cfg["targets"], rule=cfg)
+    cards(out, L, P, F, log, runs, n, cfg["rank"], rule, pull_eur(cache), seed, exclude)
 
 
-def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int | None, rule: str = fu.RULE, n_cards: int = 0) -> dict:
+def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int | None, rule: str = fu.RULE, n_cards: int = 0,
+        seed: int = CARD_SEED, exclude: Path | None = None) -> dict:
     cfg = fu.RULES[rule]
     tol, rank, pooled = cfg["tol"], cfg["rank"], cfg["targets"]
     out.mkdir(parents=True, exist_ok=True)
     P = s1.pull(cache)
     L = s1.laterals(P)
-    F, log, dsu = screen(L, P, tol=tol, rank=rank, pooled=pooled)
-    F2, _, dsu2 = screen(L, P, tol=tol, rank=rank, pooled=pooled)        # F8: the same pull, again
+    F, log, dsu = screen(L, P, tol=tol, rank=rank, pooled=pooled, rule=cfg)
+    F2, _, dsu2 = screen(L, P, tol=tol, rank=rank, pooled=pooled, rule=cfg)   # F8: the same pull, again
     digest = [hashlib.sha256(pd.util.hash_pandas_object(f.sort_values(["location_id", "x_ft"]), index=False).to_numpy().tobytes()).hexdigest() for f in (F, F2)]
     box = P["box"]
     inv_lat = L[(L["kind"] == "stick") & L["inventory"] & L["in_section"]]
@@ -458,19 +471,24 @@ def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int
         bars["F10"] = {"unit_wcxy_alternate": "+".join(lu.loc[lu["bench"] == "WCXY", "alternate"]), "flags_with_alternate": int((log["alternate"] != "").sum()),
                        "alternates_that_clear": int((log["alternate_clears"] == True).sum()), "flags_without": len(need),
                        "pass": bool((lu.loc[lu["bench"] == "WCXY", "alternate"] == "BS3_S").any())}
+        if "alternates" in cfg:                                           # restated (BARS3 H10): alternates only inside the flagged window
+            inside = all(set(a.split("+")) <= set(b.split("+")) for a, b in zip(log["alternate"], log["benches"], strict=True) if a)
+            bars["F10"]["alternates_inside_window"] = bool(inside)
+            bars["F10"]["pass"] = bool(inside and (lu.loc[lu["bench"] == "WCXY", "alternate"] == "").all())
     if rank == 1:
         gap = log["cap_wps"] - log["cap_second"]
-        F_r2, _, _ = screen(L, P, tol=tol, rank=2, pooled=pooled)
+        F_r2, _, _ = screen(L, P, tol=tol, rank=2, pooled=pooled, rule=cfg)
         bars["F12"] = {"rows_flagged": len(log), "rows_on_an_outlier_cap": int((gap > OUTLIER_GAP).sum()), "pct": float(100 * (gap > OUTLIER_GAP).mean()),
                        "median_gap": float(gap.median()), "flagged_sticks_at_second_highest": int(F_r2["location_id"].nunique())}
-    _, _, dsu600 = screen(L, P, SECOND_LOOK_FT, tol=tol, rank=rank, pooled=pooled)
-    F600, _, _ = screen(L[~((L["kind"] == "stick") & L["id"].isin(set(F["location_id"].astype(str))))], P, SECOND_LOOK_FT, tol=tol, rank=rank, pooled=pooled)
-    prev = out.parent / "flow_unit_flags.csv"
-    vs1 = None
-    if rule != "flow_unit_1" and prev.exists():
-        a, b = set(pd.read_csv(prev)["location_id"]), set(sticks["location_id"])
-        vs1 = {"flow_unit_1": len(a), rule: len(b), "in_both": len(a & b), "new": len(b - a), "dropped": len(a - b)}
-    man = {"rule": rule, "window_ft": fu.RULE_WINDOW_FT, "tol_laterals": tol, "cap": "maximum" if rank == 1 else "second-highest", "targets": fu.SUBSTITUTES if pooled else None,
+    _, _, dsu600 = screen(L, P, SECOND_LOOK_FT, tol=tol, rank=rank, pooled=pooled, rule=cfg)
+    F600, _, _ = screen(L[~((L["kind"] == "stick") & L["id"].isin(set(F["location_id"].astype(str))))], P, SECOND_LOOK_FT, tol=tol, rank=rank, pooled=pooled, rule=cfg)
+    vs1 = {}
+    for name, prev in (("flow_unit_1", out.parent / "flow_unit_flags.csv"), ("flow_unit_2", out.parent / "flow_unit_2" / "flow_unit_flags.csv")):
+        if rule != name and prev.exists():
+            a, b = set(pd.read_csv(prev)["location_id"]), set(sticks["location_id"])
+            vs1[name] = {name: len(a), rule: len(b), "in_both": len(a & b), "new": len(b - a), "dropped": len(a - b)}
+    man = {"rule": rule, "window_ft": fu.RULE_WINDOW_FT, "tol_laterals": tol, "cap": "maximum" if rank == 1 else "second-highest", "targets": cfg.get("substitutes", fu.SUBSTITUTES) if pooled else None,
+           "precedent_ft": cfg.get("precedent_ft", fu.RULE_WINDOW_FT), "yields": cfg.get("yields"),
            "vs_flow_unit_1": vs1,
            "dsus_with_sticks": len(dsu), "dsus_flagged": int((dsu["rows_flagged"] > 0).sum()), "bench_rows_flagged": len(log),
            "flagged_sticks": len(sticks), "inventory_sticks": int(box["inventory"].sum()), "flagged_sticks_pct": 100 * len(sticks) / int(box["inventory"].sum()),
@@ -500,7 +518,7 @@ def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int
         f = s1.card(U, L, P["pads"], box_pad, out, n_offsets=3)
         (out / f).replace(out / "unit_gunbarrels_screened.png")
     if n_cards:
-        cards(out, L, P, F, log, runs, n_cards, rank, rule, eur)
+        cards(out, L, P, F, log, runs, n_cards, rank, rule, eur, seed, exclude)
     return man
 
 
@@ -538,14 +556,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rule", default=fu.RULE, choices=sorted(fu.RULES))
     ap.add_argument("--cards", type=int, default=0, help="gunbarrel cards from flagged DSUs outside the deal runs")
     ap.add_argument("--cards-only", action="store_true", help="redraw the cards without rewriting the scored outputs")
+    ap.add_argument("--card-seed", type=int, default=CARD_SEED)
+    ap.add_argument("--exclude-cards", type=Path, default=None, help="cards.csv of an earlier card set: its DSUs are not drawn again")
     a = ap.parse_args(argv)
     if a.cards_only:
-        redraw_cards(a.out, a.cache, a.runs, a.cards, a.rule)
+        redraw_cards(a.out, a.cache, a.runs, a.cards, a.rule, a.card_seed, a.exclude_cards)
         return 0
     if a.sensitivity:
         sensitivity(a.out, a.cache, a.runs, a.box_pad)
         return 0
-    run(a.out, a.cache, a.runs, a.unit, a.box_pad, a.rule, a.cards)
+    run(a.out, a.cache, a.runs, a.unit, a.box_pad, a.rule, a.cards, a.card_seed, a.exclude_cards)
     return 0
 
 

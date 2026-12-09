@@ -1,0 +1,11 @@
+basin,pad_id,stick_laterals,flagged_laterals,rows_flagged,windows_unjudged,left_excess,left_over
+delaware,15020,49,23,4,0,0.0,False
+delaware,11202,70,22,4,0,0.0,False
+midland,23701,40,21,4,0,0.0,False
+delaware,11861,41,19,4,0,0.0,False
+midland,23138,39,18,3,0,0.0,False
+midland,18858,38,18,3,0,0.0,False
+midland,20635,42,16,3,0,0.0,False
+delaware,10794,38,16,3,0,0.0,False
+delaware,15019,52,15,3,0,0.0,False
+delaware,15014,39,15,3,0,0.0,False

@@ -126,6 +126,14 @@ RULES: dict[str, dict] = {
     "flow_unit_1": {"tol": 1.0, "rank": 2, "targets": False},
     "flow_unit_2": {"tol": 2.0, "rank": 1, "targets": True},
 }
+# flow_unit_3 (BARS3.md): the drilled precedent is read over 350 ft (the plan window stays 300 ft); Delaware WCXY
+# gives way when BS3_S or WCA_1 is in the window; BS3_S / WCXY is no longer pooled; alternates only inside the window.
+RULES["flow_unit_3"] = {
+    "tol": 2.0, "rank": 1, "targets": True, "precedent_ft": 350.0,
+    "substitutes": {"delaware": (("WCB_1", "WCB_2"), ("WCB_2", "WCC")), "midland": (("WCB_2", "WCC"),)},
+    "yields": {"delaware": {"WCXY": ("BS3_S", "WCA_1")}},
+    "alternates": {"delaware": {"WCXY": ("BS3_S",)}},
+}
 SUBSTITUTE_MAX_DZ_FT = 300.0     # median TVD gap of the pair
 SUBSTITUTE_MIN_DSU = 30          # each bench must show a density in this many drilled DSUs
 SUBSTITUTE_MAX_BOTH = 1.0 / 3.0  # DSUs developing both, over the smaller of the two counts
@@ -189,13 +197,16 @@ def worst_window(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarr
 
 
 def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray, cap_of, weakness: dict[str, int],
-               height_ft: float = RULE_WINDOW_FT, tol: float = RULE_TOL_LATERALS, target_of: dict[str, frozenset] | None = None) -> tuple[list[dict], int, dict | None]:
+               height_ft: float = RULE_WINDOW_FT, tol: float = RULE_TOL_LATERALS, target_of: dict[str, frozenset] | None = None,
+               yields: dict[str, tuple[str, ...]] | None = None, alternates: dict[str, tuple[str, ...]] | None = None) -> tuple[list[dict], int, dict | None]:
     """The rule on one DSU's pool (inventory stick laterals + producers, all with a depth). Returns (one dict per bench
     row flagged, in order, windows never judged, the worst window left). Whole rows give way: the target (a bench, or
     with target_of a set of substitute benches) with the fewest drilled wells nearby (weakness, summed over the
     target), ties to fewer stick laterals in the window, then deeper. Inside a target with several stick rows in the
     window the row with the least vertical standoff from the other targets' laterals goes (fewer laterals, then deeper,
-    when there are none); the other rows are named as alternates."""
+    when there are none); the other rows are named as alternates. yields = bench -> benches it gives way to: when a
+    stick row of that bench shares the window with any lateral of those benches it goes first, before any well count;
+    alternates = bench -> stick rows of the window that may be named as its either/or."""
     code, x, z, stick = np.asarray(code), np.asarray(x, float), np.asarray(z, float), np.asarray(stick, bool)
     tgt = (lambda c: target_of.get(c, frozenset([c]))) if target_of else (lambda c: frozenset([c]))
     active = np.ones(len(code), bool)
@@ -222,10 +233,14 @@ def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray
             return float(np.abs(others - zc).min()) if len(others) else float("inf")  # noqa: B023
 
         gone = min(rows_t, key=lambda c: (standoff(c), n_sticks([c]), -depth([c])))
+        alt_rows = [a for a in rows_t if a != gone]
+        in_win = set(code[m])
+        forced = sorted(c for c in rows_in if c in (yields or {}) and in_win & set(yields[c]))
+        if forced:
+            gone = forced[0]
+            alt_rows = [a for a in (alternates or {}).get(gone, ()) if a in rows_in]
         alts = []
-        for a in rows_t:
-            if a == gone:
-                continue
+        for a in alt_rows:
             m2 = m & ~(stick & (code == a))
             w2 = developed_width_ft(x[m2])
             cap2 = cap_of(frozenset(code[m2])) if np.isfinite(w2) else None
@@ -233,5 +248,6 @@ def screen_dsu(code: np.ndarray, x: np.ndarray, z: np.ndarray, stick: np.ndarray
             alts.append((a, bool(clears)))
         out.append({"bench": gone, "top_ft": win["top_ft"], "benches": "+".join(sorted(set(code[m]))), "laterals": win["laterals"], "wps": win["wps"],
                     "cap_wps": win["cap_wps"], "excess": win["excess"], "drilled_nearby": int(sum(weakness.get(c, 0) for c in tgt(gone))),
-                    "alternate": "+".join(a for a, _ in alts), "alternate_clears": all(c for _, c in alts) if alts else None})
+                    "alternate": "+".join(a for a, _ in alts), "alternate_clears": all(c for _, c in alts) if alts else None,
+                    "yields_to": "+".join(sorted(in_win & set(yields[gone]))) if forced else ""})
         active &= ~(stick & (code == gone))
