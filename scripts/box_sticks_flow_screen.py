@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -21,11 +22,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import shapely
 import yaml
 from scipy.spatial import cKDTree
 
 from box import tag_scoreboard as sb
 from box.sticks import flow_units as fu
+from dealintake.render.review import (
+    BENCH_COLOR,  # the standard bench colours (narvi / anduin)
+)
 from scripts import box_sticks_flow_units as s1
 
 MI = s1.MI
@@ -184,9 +189,33 @@ def deal_pads(runs: list[Path], box: pd.DataFrame) -> set:
     return set(zip(b["basin"], b["pad_id"], strict=True))
 
 
+def _bcolor(code: str) -> str:
+    return BENCH_COLOR.get(code, "#9ca3af")
+
+
+def _gunbarrel(ax, rows, S: frozenset, bands: list[float]) -> None:
+    """rows = (bench, offset ft, tvd ft, kind) with kind 'well' | 'stick' | 'flag'. Benches outside S are faded."""
+    for top in bands:
+        ax.axhspan(top, top + fu.RULE_WINDOW_FT, color="#fde68a", alpha=0.35, zorder=0)
+    for c, x, z, kind in rows:
+        al = 1.0 if c in S else 0.4
+        if kind == "well":
+            ax.scatter(x, z, s=58, marker="s", color=_bcolor(c), edgecolor="black", linewidth=0.8, alpha=al, zorder=3)
+        elif kind == "flag":
+            ax.scatter(x, z, s=95, marker="X", color=_bcolor(c), edgecolor="black", linewidth=0.9, zorder=4)
+        else:
+            ax.scatter(x, z, s=58, marker="o", facecolor="white", edgecolor=_bcolor(c), linewidth=2.0, alpha=al, zorder=3)
+    ax.set_xlim(-3300, 3300)
+    ax.grid(alpha=0.25)
+    ax.set_xlabel("offset across section, ft")
+
+
 def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFrame, runs: list[Path], n: int, rank: int, rule: str) -> pd.DataFrame:
-    """G11: n gunbarrel cards from flagged DSUs that host no deal-run unit. 2/3 Delaware, 1/3 Midland, at least a
-    quarter with an alternate. Fixed seed."""
+    """G11: n cards from flagged DSUs that host no deal-run unit (2/3 Delaware, 1/3 Midland, at least a quarter with an
+    alternate; fixed seed). Each card = a map of the neighbourhood (wells of the window's benches in bench colour, every
+    developed DSU labelled with the density it drilled in those benches), the DSU's gunbarrel, the gunbarrels of the DSU
+    that sets the cap and of the two nearest developed DSUs (lettered on the map), and where BOX sits in the local
+    distribution."""
     rng = np.random.default_rng(CARD_SEED)
     skip = deal_pads(runs, P["box"])
     d = log.groupby(["basin", "pad_id"]).agg(rows=("bench", "size"), alt=("alternate", lambda a: bool((a != "").any()))).reset_index()
@@ -199,60 +228,150 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         pool = d.index[(d["basin"] == b) & ~d.index.isin(pick)]
         pick += list(rng.choice(pool, size=max(0, min(k - have, len(pool))), replace=False))
     chosen = d.loc[pick[:n]].sort_values(["basin", "pad_id"]).reset_index(drop=True)
+
     prec = Precedent(L, P["pads"], fu.RULE_WINDOW_FT, rank)
     pads = P["pads"].set_index(["basin", "pad_id"])
+    u = P["u"]
+    op = u.drop_duplicates("api10").set_index("api10")["operator"]
     order = sb.bench_order()
     Lz = L[L["in_section"] & np.isfinite(L["z_ft"]) & ((L["kind"] == "well") | L["inventory"])]
+    Lw = L[(L["kind"] == "well") & L["in_section"] & ~L["planned"]]
     gone_ids = set(F["location_id"].astype(str))
     (out / "cards").mkdir(exist_ok=True)
+    for old in (out / "cards").glob("card_*.png"):
+        old.unlink()
     idx = []
     for i, c in chosen.iterrows():
         basin, pad = c["basin"], c["pad_id"]
         g = Lz[(Lz["basin"] == basin) & (Lz["pad_id"] == pad)]
         lg = log[(log["basin"] == basin) & (log["pad_id"] == pad)]
-        S = frozenset(lg.iloc[0]["benches"].split("+"))
+        r0 = lg.iloc[0]
+        S = frozenset(r0["benches"].split("+"))
+        rad = float(r0["cap_radius_mi"])
         me = pads.loc[(basin, pad)]
-        ks = [prec.keys[basin][j] for j in prec.tree[basin].query_ball_point([me["cx"], me["cy"]], RADII_MI[1] * MI)]
-        near = sorted(((prec.drilled(k, S), k) for k in ks if k[1] != pad and np.isfinite(prec.drilled(k, S))), reverse=True)[:3]
-        fig, axes = plt.subplots(1, 1 + len(near), figsize=(4.4 * (1 + len(near)), 6.4), sharey=True)
-        axes = np.atleast_1d(axes)
-        zs = list(g["z_ft"])
-        ax = axes[0]
-        for _, r in g.iterrows():
-            col = s1._color(r["code"])
-            if r["kind"] == "well":
-                ax.scatter(r["x_ft"], r["z_ft"], s=52, marker="s", color=col, edgecolor="black", linewidth=0.7, zorder=3)
-            elif r["id"] in gone_ids:
-                ax.scatter(r["x_ft"], r["z_ft"], s=70, marker="x", color=col, linewidth=2.0, zorder=4)
-            else:
-                ax.scatter(r["x_ft"], r["z_ft"], s=46, color=col, edgecolor="white", linewidth=0.6, zorder=3)
-        ax.set_title(f"Card {i + 1}: {basin} DSU {pad}\nBOX {int((g['kind'] == 'stick').sum())} sticks + {int((g['kind'] == 'well').sum())} producers (squares); x = flagged", fontsize=9)
-        for a, (v, k) in zip(axes[1:], near, strict=True):
+        cx, cy = float(me["cx"]), float(me["cy"])
+        ks = [prec.keys[basin][j] for j in prec.tree[basin].query_ball_point([cx, cy], rad * MI)]
+        loc = [(prec.drilled(k, S), k, float(np.hypot(pads.loc[k, "cx"] - cx, pads.loc[k, "cy"] - cy)) / MI) for k in ks]
+        loc = [t for t in loc if np.isfinite(t[0])]
+        others = [t for t in loc if t[1][1] != pad]
+        cap_k = max(loc, key=lambda t: t[0])
+        comp = ([cap_k] if cap_k[1][1] != pad else []) + [t for t in sorted(others, key=lambda t: t[2]) if t[1] != cap_k[1]][:2]
+        letter = {t[1]: "ABC"[j] for j, t in enumerate(comp)}
+
+        fig = plt.figure(figsize=(21, 11))
+        gs = fig.add_gridspec(3, 2 + len(comp), height_ratios=[4.6, 0.9, 0.75], width_ratios=[3.6, 1.15] + [1.0] * len(comp), hspace=0.34, wspace=0.14)
+
+        # ---- map ----
+        ax = fig.add_subplot(gs[:, 0])
+        half = (rad + 0.6) * MI
+        view = shapely.box(cx - half, cy - half, cx + half, cy + half)
+        pb = P["pads"][(P["pads"]["basin"] == basin)]
+        pb = pb[shapely.intersects(pb["geom"].to_numpy(), view)]
+        for geom in pb["geom"]:
+            ax.plot(*np.asarray(geom.exterior.coords).T, color="#e5e7eb", lw=0.4, zorder=1)
+        ub = u[(u["basin"] == basin)]
+        ub = ub[shapely.intersects(ub["geom"].to_numpy(), view)]
+        for geom, code, planned in zip(ub["geom"], ub["live"], ub["planned"].fillna(False), strict=True):
+            hit = code in S and not planned
+            ax.plot(*np.asarray(geom.coords).T, color=_bcolor(code) if hit else "#d1d5db", lw=2.0 if hit else 0.35, zorder=3 if hit else 2)
+        ax.plot(*np.asarray(me["geom"].exterior.coords).T, color="black", lw=2.4, zorder=6)
+        th = np.linspace(0, 2 * np.pi, 200)
+        ax.plot(cx + rad * MI * np.cos(th), cy + rad * MI * np.sin(th), color="#6b7280", lw=0.9, ls="--", zorder=1)
+        for v, k, _dist in others:
+            kx, ky = float(pads.loc[k, "cx"]), float(pads.loc[k, "cy"])
+            if k in letter:
+                ax.plot(*np.asarray(pads.loc[k, "geom"].exterior.coords).T, color="black", lw=1.3, zorder=5)
+            ax.text(kx, ky, f"{letter[k]}: {v:.1f}" if k in letter else f"{v:.1f}", ha="center", va="center", fontsize=9.5 if k in letter else 7.5,
+                    fontweight="bold" if k in letter else "normal", zorder=7, bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "black" if k in letter else "none", "alpha": 0.85})
+        ax.text(cx, cy, f"BOX {r0['wps']:.1f}", ha="center", va="center", fontsize=10, fontweight="bold", color="white", zorder=8, bbox={"boxstyle": "round,pad=0.2", "fc": "black", "ec": "black"})
+        ax.set_xlim(cx - half, cx + half)
+        ax.set_ylim(cy - half, cy + half)
+        ax.set_aspect("equal")
+        ticks = np.arange(-int(rad), int(rad) + 1, 1 if rad <= 5 else 2)
+        ax.set_xticks(cx + ticks * MI, [f"{t:+d}" for t in ticks])
+        ax.set_yticks(cy + ticks * MI, [f"{t:+d}" for t in ticks])
+        ax.set_xlabel("miles east of the DSU centre (north up)")
+        ax.set_title(f"Card {i + 1}: {basin.title()} DSU {pad} ({me['pad_name']}), outlined bold\n"
+                     f"Coloured lines = producing wells of {' + '.join(sorted(S, key=order[basin].index))}; grey = wells of other benches.\n"
+                     f"Numbers = laterals per section each DSU DRILLED in those benches within 300 ft of TVD.\n"
+                     f"A / B / C = the gunbarrels at right. Dashed ring = {rad:.0f} mi (where the cap is read).", fontsize=9.5, loc="left")
+
+        # ---- gunbarrels ----
+        bands = [float(t) for t in lg["top_ft"]]
+        rows = [(r["code"], r["x_ft"], r["z_ft"], "well" if r["kind"] == "well" else "flag" if r["id"] in gone_ids else "stick") for _, r in g.iterrows()]
+        zs = [r[2] for r in rows]
+        panels = [(fig.add_subplot(gs[0, 1]), rows, f"THIS DSU: BOX plan\n{sum(r[3] != 'well' for r in rows)} BOX stick laterals\n{sum(r[3] == 'well' for r in rows)} producers", bands)]
+        for j, (v, k, dist) in enumerate(comp):
             code, x, z = prec.wells[k]
-            for cc, xx, zz in zip(code, x, z, strict=True):
-                a.scatter(xx, zz, s=52, marker="s", color=s1._color(cc), edgecolor="black", linewidth=0.7, alpha=1.0 if cc in S else 0.25, zorder=3)
-            dist = float(np.hypot(pads.loc[k, "cx"] - me["cx"], pads.loc[k, "cy"] - me["cy"])) / MI
-            a.set_title(f"Drilled: DSU {k[1]}, {dist:.1f} mi\n{v:.1f} per section in {'+'.join(sorted(S))}", fontsize=9)
+            w = Lw[(Lw["basin"] == basin) & (Lw["pad_id"] == k[1])]
+            ops = op.reindex(w["id"]).dropna()
+            yrs = pd.to_datetime(w["fp"]).dt.year.dropna()
+            who = f"{str(ops.mode().iloc[0])[:22]}, {int(yrs.min())}-{int(yrs.max())}" if len(ops) and len(yrs) else ""
+            role = "SETS THE CAP" if k == cap_k[1] else "nearest developed"
+            panels.append((fig.add_subplot(gs[0, 2 + j], sharey=panels[0][0]), [(cc, xx, zz, "well") for cc, xx, zz in zip(code, x, z, strict=True)],
+                           f"{'ABC'[j]}: DSU {k[1]}, {dist:.1f} mi\n{role}: {v:.1f} per section\n{who}", []))
             zs += list(z)
-        for a in axes:
-            a.set_xlim(-3300, 3300)
-            a.set_ylim(max(zs) + 200, min(zs) - 200)
-            a.grid(alpha=0.25)
-            a.set_xlabel("offset across section, ft")
-        axes[0].set_ylabel("landing TVD, ft")
-        txt = "; ".join(f"{r['bench']} flagged ({r['benches']}: {r['wps']:.1f} vs cap {r['cap_wps']:.1f} per section, {r['excess']:.1f} laterals over"
-                        + (f"; either/or with {r['alternate']}" + ("" if r["alternate_clears"] else ", which alone would not clear it") if r["alternate"] else "") + ")" for _, r in lg.iterrows())
-        seen = sorted(set(g["code"]) | {cc for _, k in near for cc in prec.wells[k][0]}, key=lambda cc: (order[basin] + [cc]).index(cc))
-        fig.legend(handles=[plt.Line2D([], [], marker="o", ls="", color=s1._color(cc), label=cc) for cc in seen], loc="lower center", ncol=min(len(seen), 12), frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.045))
-        fig.text(0.01, 0.005, f"{rule}: {txt}", fontsize=8, wrap=True, va="bottom")
-        fig.tight_layout(rect=(0, 0.11, 1, 1))
+        for pax, prow, title, pb_ in panels:
+            _gunbarrel(pax, prow, S, pb_)
+            pax.set_title(title, fontsize=8.5)
+        panels[0][0].set_ylim(max(zs) + 200, min(zs) - 200)
+        panels[0][0].set_ylabel("landing TVD, ft")
+        for pax, *_ in panels[1:]:
+            pax.tick_params(labelleft=False)
+
+        # ---- where BOX sits in the local distribution ----
+        ax = fig.add_subplot(gs[1, 1:3])
+        vals = np.array([t[0] for t in others])
+        ax.scatter(vals, rng.uniform(-0.25, 0.25, len(vals)), s=30, color="#6b7280", zorder=3)
+        for v, k, _dist in comp:
+            j = comp.index((v, k, _dist))
+            ax.annotate("ABC"[j], (v, 0.38 + 0.3 * (j % 2)), ha="center", fontsize=9, fontweight="bold")
+        ax.axvline(float(r0["cap_wps"]), color="black", lw=1.5)
+        ax.text(float(r0["cap_wps"]), -0.62, f"cap {r0['cap_wps']:.1f}", ha="center", va="top", fontsize=8.5)
+        ax.scatter([float(r0["wps"])], [0], s=150, marker="D", color="black", zorder=4)
+        ax.text(float(r0["wps"]), -0.62, f"BOX {r0['wps']:.1f}", ha="center", va="top", fontsize=8.5, fontweight="bold")
+        ax.set_ylim(-1.1, 1.15)
+        ax.set_yticks([])
+        ax.set_xlim(0, max(float(r0["wps"]), float(vals.max()) if len(vals) else 0.0) * 1.08)
+        ax.set_xlabel(f"laterals per section in {' + '.join(sorted(S, key=order[basin].index))}\none grey dot per developed DSU within {rad:.0f} mi ({len(vals)} DSUs); diamond = the BOX plan", fontsize=8.5)
+
+        # ---- legend + plain-language caption ----
+        ax = fig.add_subplot(gs[1, 3:])
+        ax.axis("off")
+        seen = [cc for cc in order[basin] if cc in ({r[0] for r in rows} | {cc for _, k, _ in comp for cc in prec.wells[k][0]})]
+        h = [plt.Line2D([], [], marker="s", ls="", color="#6b7280", markeredgecolor="black", markersize=8, label="producer (drilled)"),
+             plt.Line2D([], [], marker="o", ls="", markerfacecolor="white", markeredgecolor="#6b7280", markeredgewidth=2, markersize=8, label="BOX stick, kept"),
+             plt.Line2D([], [], marker="X", ls="", color="#6b7280", markeredgecolor="black", markersize=10, label="BOX stick, FLAGGED"),
+             plt.Rectangle((0, 0), 1, 1, color="#fde68a", alpha=0.5, label="300 ft window that is over")]
+        h += [plt.Line2D([], [], marker="s", ls="", color=_bcolor(cc), markersize=8, label=cc) for cc in seen]
+        ax.legend(handles=h, loc="center left", ncol=3, frameon=False, fontsize=8.5, borderaxespad=0)
+        lines = []
+        for _, r in lg.iterrows():
+            t = (f"{r['bench']} row flagged ({int(((g['code'] == r['bench']) & (g['kind'] == 'stick')).sum())} laterals): the {r['benches'].replace('+', ' + ')} window plans {int(r['laterals'])} laterals = "
+                 f"{r['wps']:.1f} per section; the most drilled nearby is {r['cap_wps']:.1f} ({r['excess']:.1f} laterals over). {r['bench']}'s target has {int(r['drilled_nearby'])} drilled wells within 5 mi, the fewest in the window.")
+            if isinstance(r["alternate"], str) and r["alternate"]:
+                t += f" EITHER/OR: flagging {r['alternate'].replace('+', ' or ')} instead " + ("also clears it." if r["alternate_clears"] else "would NOT clear it.")
+            lines.append(t)
+        ax = fig.add_subplot(gs[2, 1:])
+        ax.axis("off")
+        ax.text(0.0, 1.0, "\n".join(textwrap.fill(t, 150) for t in lines), fontsize=9.5, va="top", transform=ax.transAxes)
         name = f"card_{i + 1:02d}_{basin}_{pad}.png"
-        fig.savefig(out / "cards" / name, dpi=105)
+        fig.savefig(out / "cards" / name, dpi=100, bbox_inches="tight")
         plt.close(fig)
-        idx.append({"card": i + 1, "basin": basin, "pad_id": pad, "file": name, "flags": txt, "verdict": ""})
+        idx.append({"card": i + 1, "basin": basin, "pad_id": pad, "file": name, "flags": " | ".join(lines), "verdict": ""})
     t = pd.DataFrame(idx)
-    t.to_csv(out / "cards" / "cards.csv", index=False)
+    if not (out / "cards" / "cards.csv").exists():                       # never overwrite the reviewer's verdicts
+        t.to_csv(out / "cards" / "cards.csv", index=False)
     return t
+
+
+def redraw_cards(out: Path, cache: Path, runs: list[Path], n: int, rule: str) -> None:
+    """Redraw the cards only (same seed, same DSUs); the scored outputs in out/ are not rewritten."""
+    cfg = fu.RULES[rule]
+    P = s1.pull(cache)
+    L = s1.laterals(P)
+    F, log, _ = screen(L, P, tol=cfg["tol"], rank=cfg["rank"], pooled=cfg["targets"])
+    cards(out, L, P, F, log, runs, n, cfg["rank"], rule)
 
 
 def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int | None, rule: str = fu.RULE, n_cards: int = 0) -> dict:
@@ -393,7 +512,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sensitivity", action="store_true", help="score the cap statistic x tolerance grid instead of the rule")
     ap.add_argument("--rule", default=fu.RULE, choices=sorted(fu.RULES))
     ap.add_argument("--cards", type=int, default=0, help="gunbarrel cards from flagged DSUs outside the deal runs")
+    ap.add_argument("--cards-only", action="store_true", help="redraw the cards without rewriting the scored outputs")
     a = ap.parse_args(argv)
+    if a.cards_only:
+        redraw_cards(a.out, a.cache, a.runs, a.cards, a.rule)
+        return 0
     if a.sensitivity:
         sensitivity(a.out, a.cache, a.runs, a.box_pad)
         return 0

@@ -261,11 +261,12 @@ def window_summary(wc: pd.DataFrame) -> pd.DataFrame:
 # one deal unit (E)
 # ----------------------------------------------------------------------------
 
-COLORS = {"AVA": "#a3a3a3", "BS1": "#0ea5e9", "BS2": "#2563eb", "BS3": "#7c3aed", "WCX": "#f59e0b", "WCA": "#dc2626", "WCB": "#ea580c", "WCC": "#be123c"}
-
-
 def _color(code: str) -> str:
-    return COLORS.get(str(code)[:3], "#525252")
+    from dealintake.render.review import (
+        BENCH_COLOR,  # the standard bench colours (narvi / anduin)
+    )
+
+    return BENCH_COLOR.get(str(code), "#9ca3af")
 
 
 def unit_tables(prop: Path, unit: str, order: list[str]) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
