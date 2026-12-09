@@ -94,7 +94,21 @@ producer 4200348178, 188 ft above it. They are outside the generator's no-place 
 150-350 ft vertical, 300 ft sideways), are open inventory and are forecast in run 38 (533 and 535 Mbbl). He agreed
 the window is too dense as planned; verdict `AGREE` (JM row).
 
-H13 (old card 7 redrawn, `rescore_card07`) is still unscored.
+## 4b. H13 ruled (Michael, 2026-12-09): old card 7 (Delaware DSU 15020) is beyond the rule
+
+His words: "this is nuanced. i'm not sure our rule or rules can address it." Two readings:
+
+- **WCB_2 + WCC:** "WCC is likely bullshit here. the real zone is likely WCB_2", a `formation_blueox` tag question he
+  will take up in a separate session. As a compromise he would plan 4 WCB_2 and 3 WCC (thinning, as before).
+- **BS3_S + WCXY + WCA_1:** "offsets suggest drop the BS3_S, keep the WCXY and WCA_1." This REVERSES his first
+  verdict on the same DSU ("0 WCXY, 6 WCA_1") and is the opposite of the `flow_unit_3` order (WCXY yields). It is the
+  either/or alternate the rule already names on that row (flag BS3_S instead; logged as clearing the window).
+
+Not ruled: WCA_2 (WCA_1 + WCA_2 window, 2.4 laterals over; BS3_S is not in that window, so his reading leaves it over).
+
+Consequence: between BS3_S and WCXY no fixed order holds. He agreed with WCXY yielding on new cards 2 and 6 and on
+David / Goliath, and chose the reverse here from local offsets. The row choice inside that stack is a reviewer call;
+what the rule can state reliably is that the window is over and which row is the alternate. H13 stays failed as written.
 
 ## 5. Decisions for Michael at this gate
 
