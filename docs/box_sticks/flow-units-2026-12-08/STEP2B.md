@@ -116,3 +116,29 @@ Verdicts in `flow_unit_2/cards/cards.csv`: **10 agree, 1 disagree (card 7), 1 di
 - **Card 11 (Midland DSU 20919, MS flagged in JM + MS): discuss.** Open.
 - Michael's working method on the either/or cards (card 2): pick the stronger-performing bench of a substitute
   target from offset production. The rule picks by depth standoff. Not changed here.
+
+## 9. Card 11 is a false flag: the 300 ft edge when the precedent is read (2026-12-09)
+
+Michael's question: BOX looks supported by offsets A, B, C, yet reads 8.5 per section against 4.5 to 5.3. Not a U-turn
+effect (each leg counts as one lateral; BOX has 4 MS + 4 JM legs at ~1,250 ft, 8 laterals over 4,988 ft developed).
+
+BOX lands MS at 7,980 ft and JM at 8,264 ft: 284 ft apart, so both rows fall in one 300 ft window. The offsets drilled
+the same two rows 270 to 340 ft apart, so their 300 ft window catches one row plus part of the other:
+
+| DSU | MS + JM wells | Read by the rule | All MS + JM wells, same arithmetic |
+|---|---|---|---|
+| BOX 20919 | 8 | 8.5 | 8.5 |
+| A 20695 | 8 | 5.3 | 8.3 |
+| B 20692 | 7 | 4.8 | 7.2 |
+| C 20696 | 7 | 4.5 | 6.9 |
+
+Diagnostic (not a rule): keep the 300 ft window on the BOX plan, read the drilled precedent over a taller window.
+
+| Precedent window | Sticks flagged | Dropped from the scored list | New |
+|---|---|---|---|
+| 300 ft (as scored) | 4,808 | - | - |
+| 350 ft | 4,202 | 643 | 37 |
+| 400 ft | 3,910 | 967 | 69 |
+
+Card 11 clears at 350 ft; the other eleven cards and both David / Goliath rows stay flagged at 350 and 400 ft.
+Midland JM is the bench that moves most (71 sticks at 350 ft, 120 at 400 ft).
