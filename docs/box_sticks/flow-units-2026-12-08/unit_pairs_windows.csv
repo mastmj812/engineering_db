@@ -1,0 +1,28 @@
+plan,pair,laterals,wps_ab,dz_ft
+BOX full,BS1_S+BS2_C,10,10.3,403.0
+BOX full,BS1_S+BS2_S,10,10.9,580.6
+BOX full,BS2_C+BS2_S,12,12.7,177.6
+BOX full,BS2_C+BS3_C,10,10.8,1026.0
+BOX full,BS2_S+BS3_C,10,10.2,848.4
+BOX full,BS2_S+BS3_S,10,10.9,1348.3
+BOX full,BS3_C+BS3_S,8,8.2,499.9
+BOX full,BS3_C+WCXY,10,10.1,574.9
+BOX full,BS3_S+WCXY,10,11.1,75.0
+BOX full,BS3_S+WCA_1,11,11.4,235.8
+BOX full,WCXY+WCA_1,13,13.6,160.8
+BOX full,WCA_1+WCB_1,11,12.5,301.3
+BOX full,WCB_1+WCB_2,8,8.5,213.9
+BOX full,window 150 ft,10,11.1,12527.9
+BOX full,window 300 ft,17,17.6,12527.9
+BOX full,window 450 ft,17,17.6,12527.9
+BOX full,window 600 ft,21,21.7,12527.9
+Reviewer plan,BS1_S+BS2_S,10,10.2,552.6
+Reviewer plan,BS2_S+BS3_C,10,10.2,848.4
+Reviewer plan,BS2_S+BS3_S,10,10.9,1348.3
+Reviewer plan,BS3_C+BS3_S,8,8.2,499.9
+Reviewer plan,BS3_S+WCA_1,11,11.4,235.8
+Reviewer plan,WCA_1+WCB_1,11,11.6,325.3
+Reviewer plan,window 150 ft,7,7.8,12763.7
+Reviewer plan,window 300 ft,11,11.4,12527.9
+Reviewer plan,window 450 ft,11,11.6,12763.7
+Reviewer plan,window 600 ft,15,15.5,12527.9

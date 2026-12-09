@@ -1,0 +1,7 @@
+cap,tol_laterals,flagged_sticks,flagged_pct,flagged_oil_mmbbl,bench_rows,unit_rows_flagged,kept_rows_flagged
+second-highest,1.0,11098,14.11,5152.13,3311,BS2_C+BS3_S+WCB_2+WCXY,6 of 33
+second-highest,2.0,8043,10.22,3857.88,2192,BS2_C+BS3_S+WCB_2+WCXY,4 of 33
+second-highest,3.0,5101,6.48,2503.87,1259,BS2_C+BS3_S+WCB_2+WCXY,3 of 33
+maximum,1.0,7632,9.7,3673.19,2148,BS2_C+BS3_S+WCB_2+WCXY,4 of 33
+maximum,2.0,4982,6.33,2428.11,1297,BS2_C+WCXY,2 of 33
+maximum,3.0,2625,3.34,1346.97,615,WCXY,2 of 33

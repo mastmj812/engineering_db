@@ -1,0 +1,90 @@
+{
+ "rule": "flow_unit_1",
+ "window_ft": 300.0,
+ "tol_laterals": 1.0,
+ "dsus_with_sticks": 7923,
+ "dsus_flagged": 2341,
+ "bench_rows_flagged": 3311,
+ "flagged_sticks": 11098,
+ "inventory_sticks": 78667,
+ "flagged_sticks_pct": 14.107567340816352,
+ "flagged_oil_mmbbl": 5152.133848014034,
+ "inventory_oil_mmbbl": 33827.197448403596,
+ "flagged_sticks_with_forecast": 9833,
+ "dsus_with_unjudged_windows": 2,
+ "second_look_600ft": {
+  "alone_flagged_laterals": 22085,
+  "after_300ft_rule_more_laterals": 10909
+ },
+ "bars": {
+  "F1": {
+   "flagged_of_sticks": {
+    "BS1_S": "0 of 4",
+    "BS2_C": "6 of 6",
+    "BS2_S": "0 of 6",
+    "BS3_C": "0 of 4",
+    "BS3_S": "4 of 4",
+    "WCA_1": "0 of 7",
+    "WCB_1": "0 of 4",
+    "WCB_2": "4 of 4",
+    "WCXY": "6 of 6"
+   },
+   "pass": true
+  },
+  "F2": {
+   "flagged_in_kept": {
+    "BS2_S": 0,
+    "BS3_C": 0,
+    "BS3_S": 4,
+    "WCA_1": 0
+   },
+   "pass": false
+  },
+  "F3": {
+   "kept_rows": 33,
+   "kept_rows_flagged": 6,
+   "pct": 18.181818181818183,
+   "pass": false
+  },
+  "F4": {
+   "off_rows": 106,
+   "off_rows_flagged": 20,
+   "reviewer_call_rows": 43,
+   "reviewer_call_rows_flagged": 4
+  },
+  "F5": {
+   "delaware": {
+    "inventory_laterals": 53782,
+    "flagged_laterals": 8078,
+    "pct": 15.019895132200364
+   },
+   "midland": {
+    "inventory_laterals": 36524,
+    "flagged_laterals": 4373,
+    "pct": 11.972949293615157
+   },
+   "pass": false
+  },
+  "F6": {
+   "dsus_left_over": 0,
+   "pass": true
+  },
+  "F7": {
+   "flagged_not_inventory": 0,
+   "sticks_partly_flagged": 0,
+   "pass": true
+  },
+  "F8": {
+   "digests": [
+    "4338358755123de781e1e437336565e08a0e9824542219da239c295a20a0a884",
+    "4338358755123de781e1e437336565e08a0e9824542219da239c295a20a0a884"
+   ],
+   "pass": true
+  },
+  "F9": {
+   "dsus_losing_all": 0,
+   "pass": true
+  }
+ },
+ "all_bars_pass": false
+}

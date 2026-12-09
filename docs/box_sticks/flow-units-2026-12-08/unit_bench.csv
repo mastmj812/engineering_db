@@ -1,0 +1,18 @@
+plan,code,laterals,tvd_ft,wps
+BOX full,AVA_0,2,9074.0,
+BOX full,BS1_S,4,10599.0,4.2
+BOX full,BS2_C,6,11002.0,6.3
+BOX full,BS2_S,6,11179.6,6.3
+BOX full,BS3_C,4,12028.0,4.1
+BOX full,BS3_S,4,12527.9,4.1
+BOX full,WCXY,6,12602.9,6.6
+BOX full,WCA_1,7,12763.7,7.8
+BOX full,WCB_1,4,13065.0,4.3
+BOX full,WCB_2,4,13278.9,4.3
+Reviewer plan,AVA_0,2,9074.0,
+Reviewer plan,BS1_S,4,10627.0,4.2
+Reviewer plan,BS2_S,6,11179.6,6.3
+Reviewer plan,BS3_C,4,12028.0,4.1
+Reviewer plan,BS3_S,4,12527.9,4.1
+Reviewer plan,WCA_1,7,12763.7,7.8
+Reviewer plan,WCB_1,4,13089.0,4.3
