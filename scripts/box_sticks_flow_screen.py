@@ -210,7 +210,8 @@ def _gunbarrel(ax, rows, S: frozenset, bands: list[float]) -> None:
     ax.set_xlabel("offset across section, ft")
 
 
-def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFrame, runs: list[Path], n: int, rank: int, rule: str) -> pd.DataFrame:
+def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFrame, runs: list[Path], n: int, rank: int, rule: str,
+          eur: pd.DataFrame | None = None) -> pd.DataFrame:
     """G11: n cards from flagged DSUs that host no deal-run unit (2/3 Delaware, 1/3 Midland, at least a quarter with an
     alternate; fixed seed). Each card = a map of the neighbourhood (wells of the window's benches in bench colour, every
     developed DSU labelled with the density it drilled in those benches), the DSU's gunbarrel, the gunbarrels of the DSU
@@ -237,6 +238,8 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
     Lz = L[L["in_section"] & np.isfinite(L["z_ft"]) & ((L["kind"] == "well") | L["inventory"])]
     Lw = L[(L["kind"] == "well") & L["in_section"] & ~L["planned"]]
     gone_ids = set(F["location_id"].astype(str))
+    real = u[~u["planned"].fillna(False).astype(bool)]
+    box_e = P["box"][P["box"]["inventory"]].merge(eur[["location_id", "oil_eur"]], on="location_id", how="left") if eur is not None else None
     (out / "cards").mkdir(exist_ok=True)
     for old in (out / "cards").glob("card_*.png"):
         old.unlink()
@@ -258,8 +261,8 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
         comp = ([cap_k] if cap_k[1][1] != pad else []) + [t for t in sorted(others, key=lambda t: t[2]) if t[1] != cap_k[1]][:2]
         letter = {t[1]: "ABC"[j] for j, t in enumerate(comp)}
 
-        fig = plt.figure(figsize=(21, 11))
-        gs = fig.add_gridspec(3, 2 + len(comp), height_ratios=[4.6, 0.9, 0.75], width_ratios=[3.6, 1.15] + [1.0] * len(comp), hspace=0.34, wspace=0.14)
+        fig = plt.figure(figsize=(21, 11.6))
+        gs = fig.add_gridspec(3, 2 + len(comp), height_ratios=[4.6, 0.9, 1.15], width_ratios=[3.6, 1.15] + [1.0] * len(comp), hspace=0.34, wspace=0.14)
 
         # ---- map ----
         ax = fig.add_subplot(gs[:, 0])
@@ -284,6 +287,19 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
             ax.text(kx, ky, f"{letter[k]}: {v:.1f}" if k in letter else f"{v:.1f}", ha="center", va="center", fontsize=9.5 if k in letter else 7.5,
                     fontweight="bold" if k in letter else "normal", zorder=7, bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "black" if k in letter else "none", "alpha": 0.85})
         ax.text(cx, cy, f"BOX {r0['wps']:.1f}", ha="center", va="center", fontsize=10, fontweight="bold", color="white", zorder=8, bbox={"boxstyle": "round,pad=0.2", "fc": "black", "ec": "black"})
+        # one producer per window bench to look up in anduin: the nearest to the DSU centre
+        benches_all = [b for b in order[basin] if b in set().union(*(set(x.split("+")) for x in lg["benches"]))]
+        find = []
+        for b in benches_all:
+            cand = real[(real["basin"] == basin) & (real["live"] == b)]
+            if not len(cand):
+                continue
+            dd = np.hypot(cand["x"].to_numpy(float) - cx, cand["y"].to_numpy(float) - cy)
+            w1 = cand.iloc[int(dd.argmin())]
+            find.append(f"{b} {w1['api10']} ({dd.min() / MI:.1f} mi)")
+            if dd.min() <= half:
+                ax.annotate(f"{b}  API10 {w1['api10']}", (float(w1["x"]), float(w1["y"])), xytext=[(16, 16), (16, -26), (-130, 34), (-130, -44)][len(find) % 4 - 1], textcoords="offset points", fontsize=8, zorder=9,
+                            arrowprops={"arrowstyle": "-", "color": "black", "lw": 0.8}, bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": _bcolor(b), "lw": 1.6})
         ax.set_xlim(cx - half, cx + half)
         ax.set_ylim(cy - half, cy + half)
         ax.set_aspect("equal")
@@ -307,6 +323,8 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
             ops = op.reindex(w["id"]).dropna()
             yrs = pd.to_datetime(w["fp"]).dt.year.dropna()
             who = f"{str(ops.mode().iloc[0])[:22]}, {int(yrs.min())}-{int(yrs.max())}" if len(ops) and len(yrs) else ""
+            ws = w[w["code"].isin(S)]
+            who += f"\nAPI10 {ws['id'].iloc[0]} ({ws['code'].iloc[0]})" if len(ws) else ""
             role = "SETS THE CAP" if k == cap_k[1] else "nearest developed"
             panels.append((fig.add_subplot(gs[0, 2 + j], sharey=panels[0][0]), [(cc, xx, zz, "well") for cc, xx, zz in zip(code, x, z, strict=True)],
                            f"{'ABC'[j]}: DSU {k[1]}, {dist:.1f} mi\n{role}: {v:.1f} per section\n{who}", []))
@@ -354,6 +372,13 @@ def cards(out: Path, L: pd.DataFrame, P: dict, F: pd.DataFrame, log: pd.DataFram
             lines.append(t)
         ax = fig.add_subplot(gs[2, 1:])
         ax.axis("off")
+        if box_e is not None:
+            bp = box_e[(box_e["basin"] == basin) & (box_e["pad_id"] == pad) & box_e["oil_eur"].notna()]
+            per = [f"{b} {1e-3 * g_['oil_eur'].sum() / (g_['completed_lateral_ft'].sum() / 1000.0):.1f}" for b in benches_all for g_ in [bp[bp["code"] == b]] if len(g_)]
+            if per:
+                lines.append("BOX record forecast in this DSU, oil EUR per 1,000 ft (Mbbl, 50-yr technical, sum of EUR over sum of lateral): " + "; ".join(per) + ".")
+        if find:
+            lines.append("Find in anduin, nearest producer per bench: " + "; ".join(find) + ".")
         ax.text(0.0, 1.0, "\n".join(textwrap.fill(t, 150) for t in lines), fontsize=9.5, va="top", transform=ax.transAxes)
         name = f"card_{i + 1:02d}_{basin}_{pad}.png"
         fig.savefig(out / "cards" / name, dpi=100, bbox_inches="tight")
@@ -371,7 +396,7 @@ def redraw_cards(out: Path, cache: Path, runs: list[Path], n: int, rule: str) ->
     P = s1.pull(cache)
     L = s1.laterals(P)
     F, log, _ = screen(L, P, tol=cfg["tol"], rank=cfg["rank"], pooled=cfg["targets"])
-    cards(out, L, P, F, log, runs, n, cfg["rank"], rule)
+    cards(out, L, P, F, log, runs, n, cfg["rank"], rule, pull_eur(cache))
 
 
 def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int | None, rule: str = fu.RULE, n_cards: int = 0) -> dict:
@@ -475,7 +500,7 @@ def run(out: Path, cache: Path, runs: list[Path], unit: str | None, box_pad: int
         f = s1.card(U, L, P["pads"], box_pad, out, n_offsets=3)
         (out / f).replace(out / "unit_gunbarrels_screened.png")
     if n_cards:
-        cards(out, L, P, F, log, runs, n_cards, rank, rule)
+        cards(out, L, P, F, log, runs, n_cards, rank, rule, eur)
     return man
 
 
