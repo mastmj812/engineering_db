@@ -1,0 +1,95 @@
+basin,vendor_raw,cons_status,wells
+delaware,DELAWARE,off_band,273
+delaware,PADDOCK,no_evidence,249
+delaware,BLINEBRY,no_evidence,107
+delaware,BONE SPRING LIME,off_band,49
+delaware,SAN ANDRES,no_evidence,41
+delaware,ABO,no_evidence,30
+delaware,PENNSYLVANIAN,off_band,27
+delaware,VAL VERDE ALL,no_evidence,25
+delaware,PENNSYLVANIAN,no_evidence,21
+delaware,DELAWARE MOUNTAIN GROUP,off_band,16
+delaware,LEONARD,off_band,16
+delaware,VAL VERDE ALL,off_band,14
+delaware,GLORIETA,no_evidence,11
+delaware,DELAWARE,no_evidence,10
+delaware,QUEEN,no_evidence,10
+delaware,DELAWARE VERTICAL,off_band,8
+delaware,LEONARD,flag,8
+delaware,BRUSHY CANYON,off_band,7
+delaware,DRINKARD,no_evidence,6
+delaware,QUEEN,off_band,6
+delaware,DELAWARE VERTICAL,no_evidence,5
+delaware,BONE SPRING LIME,no_evidence,4
+delaware,LOWER DEVONIAN AND BELOW,off_band,4
+delaware,TUBB,no_evidence,4
+delaware,DELAWARE,flag,3
+delaware,DEVONIAN,off_band,3
+delaware,MORROW,off_band,3
+delaware,UPPER PENNSYLVANIAN,no_evidence,3
+delaware,VAL VERDE ALL,flag,3
+delaware,ATOKA,no_evidence,2
+delaware,CHERRY CANYON,off_band,2
+delaware,DELAWARE VERTICAL,flag,2
+delaware,GRAYBURG,off_band,2
+delaware,LOWER PENNSYLVANIAN,off_band,2
+delaware,MONTOYA,no_evidence,2
+delaware,MORROW,no_evidence,2
+delaware,PENNSYLVANIAN,flag,2
+delaware,SAN ANDRES,off_band,2
+delaware,YATES,no_evidence,2
+delaware,ABO,flag,1
+delaware,ATOKA,off_band,1
+delaware,AVALON,off_band,1
+delaware,BRUSHY CANYON,flag,1
+delaware,BUSHY CANYON,off_band,1
+delaware,DELAWARE MOUNTAIN GROUP,no_evidence,1
+delaware,ELLENBURGER,no_evidence,1
+delaware,FUSSELMAN,off_band,1
+delaware,GALLUP,off_band,1
+delaware,HOLT,off_band,1
+delaware,LEONARD,no_evidence,1
+delaware,LOWER DEVONIAN AND BELOW,no_evidence,1
+delaware,MONTOYA,off_band,1
+delaware,NM SHELF ALL,no_evidence,1
+delaware,NM SHELF ALL,off_band,1
+delaware,SEVEN RIVERS,no_evidence,1
+delaware,SEVEN RIVERS,off_band,1
+delaware,SEVEN RIVERS - QUEEN - GRAYBURG,off_band,1
+delaware,YATES,off_band,1
+midland,PENNSYLVANIAN,off_band,33
+midland,LOWER DEVONIAN AND BELOW,off_band,30
+midland,SAN ANDRES,no_evidence,27
+midland,DEVONIAN,off_band,26
+midland,CLEAR FORK,off_band,14
+midland,WOLFCAMP C AND ABOVE,no_evidence,13
+midland,PENNSYLVANIAN,no_evidence,11
+midland,CLINE,flag,9
+midland,SAN ANDRES,off_band,7
+midland,LEONARD,off_band,6
+midland,LOWER DEVONIAN AND BELOW,no_evidence,6
+midland,ABOVE UPPER SPRABERRY,off_band,4
+midland,CLEAR FORK,no_evidence,4
+midland,PENNSYLVANIAN,flag,4
+midland,WOLFCAMP C AND ABOVE,flag,4
+midland,WOLFCAMP C AND ABOVE,off_band,4
+midland,FUSSELMAN,off_band,3
+midland,ABOVE UPPER SPRABERRY,no_evidence,2
+midland,CLINE,no_evidence,2
+midland,PENNSYLVANIAN AND ABOVE,no_evidence,2
+midland,ATOKA,no_evidence,1
+midland,ATOKA,off_band,1
+midland,CANYON,no_evidence,1
+midland,CLINE,off_band,1
+midland,DEVONIAN,no_evidence,1
+midland,ELLENBURGER,off_band,1
+midland,FUSSELMAN,flag,1
+midland,GRAYBURG,no_evidence,1
+midland,GRAYBURG,off_band,1
+midland,MONTOYA,off_band,1
+midland,RUSTLER,off_band,1
+midland,SEVEN RIVERS,no_evidence,1
+midland,SILURIAN,no_evidence,1
+midland,UNKNOWN,flag,1
+midland,WICHITA,off_band,1
+midland,YATES,no_evidence,1
