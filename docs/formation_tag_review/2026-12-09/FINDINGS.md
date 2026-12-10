@@ -169,7 +169,7 @@ Your suspicion holds up in the numbers. The size is 158 wells by depth, 222 by d
 
 ## 6. Verdicts on the first queue (Michael, 2026-12-10)
 
-Marked in `review_queue.csv` (kept verbatim). 29 items, every one judged: **27 agree, 2 bench calls, 0 keep OTHER.**
+Marked in `review_queue.csv`. 29 items, every one judged: **28 agree, 1 bench call, 0 keep OTHER.**
 
 | Class | Agree / carded | Flagged in total | Note |
 |---|---|---|---|
@@ -180,15 +180,15 @@ Marked in `review_queue.csv` (kept verbatim). 29 items, every one judged: **27 a
 | Midland OTHER -> WCB_1 (WOLFCAMP C AND ABOVE) | 2 / 2 | 3 | 1 held back |
 | Delaware OTHER -> BS2_S (ABO) | 1 / 1 | 1 | |
 | Delaware OTHER -> BS3_C (VAL VERDE ALL) | 1 / 1 | 2 | 1 held back |
+| Delaware OTHER -> WCC | 1 / 1 | 1 | item 29 WARWINK UNIVERSITY "18-37" -A- 3H (see below) |
 | Delaware OTHER -> WCD | 0 / 1 | 1 | item 18 WETHERBEE UNIT 42 423H: called **WCC** |
-| Delaware OTHER -> WCC | 0 / 1 | 1 | item 29 WARWINK UNIVERSITY "18-37" -A- 3H: called **WCB_2** |
 
 - On the gate of record (5 of 5, or 7 of 10) two classes pass as classes: Delaware OTHER -> AVA_0 and Midland
   OTHER -> WCD. The others are too small to be classes; their wells stand as single calls.
-- The detector agreed with the reviewer on 27 of 29 (93 %), and on both misses the well does belong in a bench; only
+- The detector agreed with the reviewer on 28 of 29 (97 %), and on the one miss the well does belong in a bench; only
   the bench differed. No OTHER well in the queue was judged to be correctly OTHER.
-- **Open, item 29.** The WCC band the screen matched it to is two wells at the same 12,650 ft, WARWINK UNIVERSITY
-  "18-34" -A- 2H and 3H, which carry human calls of WCC from 2026-11-08 (v5.2 cards 111 and 112). A WCB_2 call on the
-  "18-37" 3H at the same depth conflicts with those two unless they change too. Not resolved here.
+- **Item 29 was first marked WCB_2 and corrected to WCC the same day.** The WCC band the screen matched it to is two
+  wells at the same 12,650 ft, WARWINK UNIVERSITY "18-34" -A- 2H and 3H, which carry human calls of WCC from
+  2026-11-08 (v5.2 cards 111 and 112). The correction keeps the three consistent. The row's note records it.
 - Nothing is applied. The 29 calls are not in the seeds; loading them is a separate go.
 - The 10 held-back wells were not reviewed.
