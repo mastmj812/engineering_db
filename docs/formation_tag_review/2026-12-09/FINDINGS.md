@@ -166,3 +166,29 @@ Your suspicion holds up in the numbers. The size is 158 wells by depth, 222 by d
 - Witness tags are today's tags, errors included. A flag is a reason to look, not a correction.
 - The pre-check is a radius-stability check on plain local medians. It is not independent evidence.
 - `map.png` is a static picture (the plan said an HTML map; a PNG was enough to show the pattern).
+
+## 6. Verdicts on the first queue (Michael, 2026-12-10)
+
+Marked in `review_queue.csv` (kept verbatim). 29 items, every one judged: **27 agree, 2 bench calls, 0 keep OTHER.**
+
+| Class | Agree / carded | Flagged in total | Note |
+|---|---|---|---|
+| Delaware OTHER -> AVA_0 (Lea LEONARD) | 8 / 8 | 11 | already an accepted rule class; 3 Lea DELAWARE-string wells held back, uncarded |
+| Midland OTHER -> WCD (Glasscock CLINE 8, FUSSELMAN 1) | 9 / 9 | 10 | 1 held back (SQUIRE 9008H) |
+| Midland OTHER -> MISS (PENNSYLVANIAN) | 4 / 4 | 4 | |
+| Midland OTHER -> DEAN (WOLFCAMP C AND ABOVE) | 2 / 2 | 2 | |
+| Midland OTHER -> WCB_1 (WOLFCAMP C AND ABOVE) | 2 / 2 | 3 | 1 held back |
+| Delaware OTHER -> BS2_S (ABO) | 1 / 1 | 1 | |
+| Delaware OTHER -> BS3_C (VAL VERDE ALL) | 1 / 1 | 2 | 1 held back |
+| Delaware OTHER -> WCD | 0 / 1 | 1 | item 18 WETHERBEE UNIT 42 423H: called **WCC** |
+| Delaware OTHER -> WCC | 0 / 1 | 1 | item 29 WARWINK UNIVERSITY "18-37" -A- 3H: called **WCB_2** |
+
+- On the gate of record (5 of 5, or 7 of 10) two classes pass as classes: Delaware OTHER -> AVA_0 and Midland
+  OTHER -> WCD. The others are too small to be classes; their wells stand as single calls.
+- The detector agreed with the reviewer on 27 of 29 (93 %), and on both misses the well does belong in a bench; only
+  the bench differed. No OTHER well in the queue was judged to be correctly OTHER.
+- **Open, item 29.** The WCC band the screen matched it to is two wells at the same 12,650 ft, WARWINK UNIVERSITY
+  "18-34" -A- 2H and 3H, which carry human calls of WCC from 2026-11-08 (v5.2 cards 111 and 112). A WCB_2 call on the
+  "18-37" 3H at the same depth conflicts with those two unless they change too. Not resolved here.
+- Nothing is applied. The 29 calls are not in the seeds; loading them is a separate go.
+- The 10 held-back wells were not reviewed.
