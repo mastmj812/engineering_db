@@ -54,8 +54,9 @@ CONNECTION_LIMIT = 5
 ROLE_SETTINGS = {
     "statement_timeout": "10min",
     "idle_in_transaction_session_timeout": "15min",
-    "search_path": "geo, curated, extensions, public",
 }
+# A schema list, not a string: quoted as one literal it becomes a single (non-existent) schema name.
+SEARCH_PATH = ("geo", "curated", "extensions", "public")
 
 _failures: list[str] = []
 
@@ -112,6 +113,10 @@ def wire_login(conn, login: str) -> None:
             cur.execute(
                 sql.SQL("ALTER ROLE {} SET {} = {}").format(r, sql.Identifier(name), sql.Literal(value))
             )
+        cur.execute(
+            sql.SQL("ALTER ROLE {} SET search_path = {}")
+            .format(r, sql.SQL(", ").join(sql.Identifier(x) for x in SEARCH_PATH))
+        )
         cur.execute(sql.SQL("ALTER ROLE {} CONNECTION LIMIT {}").format(r, sql.Literal(CONNECTION_LIMIT)))
     conn.commit()
 
@@ -163,6 +168,8 @@ def validate(conn, login: str | None, smoke: bool) -> None:
         config = dict(c.split("=", 1) for c in (row[1] or []))
         for name, value in ROLE_SETTINGS.items():
             _check(config.get(name) == value, f"{login} {name} = {value} (got {config.get(name)})")
+        want = ", ".join(SEARCH_PATH)
+        _check(config.get("search_path") == want, f"{login} search_path = {want} (got {config.get('search_path')})")
         _check(row[2] == CONNECTION_LIMIT, f"{login} connection limit {CONNECTION_LIMIT} (got {row[2]})")
         defaults = {
             r[0] for r in q(
