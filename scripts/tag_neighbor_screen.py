@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,7 +107,8 @@ def flag_map(s: pd.DataFrame, path: Path) -> None:
     plt.close(fig)
 
 
-def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT, queues: tuple[str, ...] = ()) -> dict[str, Any]:
+def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT, queues: tuple[str, ...] = (),
+        class_queues: tuple[str, ...] = ()) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     f = pull(cache)
     w = ns.prepare(f["wells"], f["vendors"], f["extents"], f["exclusions"], today, p)
@@ -167,6 +169,14 @@ def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT
         gq.to_csv(out / f"review_queue_{g}.csv", index=False)
         gheld.to_csv(out / f"review_queue_{g}_held_back.csv", index=False)
         extra[g] = {"queued": len(gq), "held_back": len(gheld)}
+    for c in class_queues:  # one flag class, e.g. "delaware WCC->WCD" (a slice of a flag group)
+        name = re.sub(r"[^a-z0-9]+", "_", c.lower()).strip("_")
+        one = s.assign(flag_group=s["flag_group"].where(s["flag_class"] == c).map(lambda v: "one_class" if isinstance(v, str) else None))
+        gq, gheld = ns.review_queue(one, pairs[p.radius_mi], "one_class", p)
+        gq.insert(0, "item", range(1, len(gq) + 1))
+        gq.to_csv(out / f"review_queue_{name}.csv", index=False)
+        gheld.to_csv(out / f"review_queue_{name}_held_back.csv", index=False)
+        extra[c] = {"queued": len(gq), "held_back": len(gheld)}
     nb = s[s["tag"].isin(ns.NO_BENCH)]
     nb[["api10", "well_name", "operator", "basin", "county", "tag", "vendor_raw", "novi_code", "env_code", "depth_ft", "depth_source", "cons_status",
         "cons_nearest", "cons_nearest_delta", "cons_runner", "cons_runner_delta", "cons_suggest", "precheck", "in_box_extents"]].to_csv(
@@ -218,9 +228,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache", type=Path, default=None)
     ap.add_argument("--queue", action="append", default=[], metavar="FLAG_GROUP",
                     help="also write review_queue_<group>.csv for this flag group (repeatable), e.g. delaware_wcc_wcb2")
+    ap.add_argument("--queue-class", action="append", default=[], metavar="FLAG_CLASS",
+                    help='also write a review queue for one flag class (repeatable), e.g. "delaware WCC->WCD"')
     ap.add_argument("--today", type=dt.date.fromisoformat, default=dt.datetime.now(tz=dt.UTC).astimezone().date())
     a = ap.parse_args(argv)
-    s = run(a.out, a.cache, a.today, queues=tuple(a.queue))
+    s = run(a.out, a.cache, a.today, queues=tuple(a.queue), class_queues=tuple(a.queue_class))
     print(json.dumps({k: s[k] for k in ("producing_horizontals", "judged", "set_aside", "consensus", "review_queue", "extra_queues")}, indent=1, default=str))
     return 0
 
