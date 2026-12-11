@@ -1,0 +1,344 @@
+{
+ "built_at": "2026-12-11T09:44:29-06:00",
+ "git_sha": "b244b26",
+ "today": "2026-12-11",
+ "params": {
+  "radius_mi": 1.5,
+  "sens_mi": [
+   1.0,
+   2.0
+  ],
+  "lone_mi": 3.0,
+  "seasoning_days": 182,
+  "radius_ft": 7920.0,
+  "min_witness": 3,
+  "iqr_max_ft": 150.0,
+  "sits_in_ft": 120.0,
+  "own_ratio": 2.0,
+  "runner_ratio": 1.5,
+  "merge_ft": 100.0
+ },
+ "producing_horizontals": 61198,
+ "judged": 56599,
+ "set_aside": {
+  "planned": 3379,
+  "shallow": 672,
+  "round100_no_survey": 507,
+  "no_depth": 21,
+  "depth_excluded": 20
+ },
+ "witnesses": 55274,
+ "depth_source": [
+  {
+   "basin": "delaware",
+   "depth_source": "survey",
+   "n": 25338
+  },
+  {
+   "basin": "delaware",
+   "depth_source": "tvd_ft",
+   "n": 2488
+  },
+  {
+   "basin": "midland",
+   "depth_source": "survey",
+   "n": 27597
+  },
+  {
+   "basin": "midland",
+   "depth_source": "tvd_ft",
+   "n": 1176
+  }
+ ],
+ "consensus": [
+  {
+   "basin": "delaware",
+   "wells": 27826,
+   "testable": 15600,
+   "agree": 12977,
+   "flag": 2623,
+   "flag_pct": 16.81,
+   "ambiguous": 1577,
+   "ambiguous_lith": 93,
+   "off_band": 8864,
+   "no_evidence": 1692
+  },
+  {
+   "basin": "midland",
+   "wells": 28773,
+   "testable": 21995,
+   "agree": 20723,
+   "flag": 1272,
+   "flag_pct": 5.78,
+   "ambiguous": 851,
+   "ambiguous_lith": 0,
+   "off_band": 5193,
+   "no_evidence": 734
+  }
+ ],
+ "consensus_sensitivity": {
+  "1.0": {
+   "delaware": {
+    "testable": 17190,
+    "flag": 2042,
+    "flag_pct": 11.88
+   },
+   "midland": {
+    "testable": 23037,
+    "flag": 977,
+    "flag_pct": 4.24
+   }
+  },
+  "2.0": {
+   "delaware": {
+    "testable": 13286,
+    "flag": 2863,
+    "flag_pct": 21.55
+   },
+   "midland": {
+    "testable": 19929,
+    "flag": 1646,
+    "flag_pct": 8.26
+   }
+  }
+ },
+ "flags_by_group": [
+  {
+   "basin": "delaware",
+   "flag_group": "cross_bench",
+   "n": 1087
+  },
+  {
+   "basin": "delaware",
+   "flag_group": "delaware_wcc_wcb2",
+   "n": 96
+  },
+  {
+   "basin": "delaware",
+   "flag_group": "no_bench_at_tagged_depth",
+   "n": 11
+  },
+  {
+   "basin": "delaware",
+   "flag_group": "sub_bench",
+   "n": 221
+  },
+  {
+   "basin": "delaware",
+   "flag_group": "thin_wca_split",
+   "n": 1208
+  },
+  {
+   "basin": "midland",
+   "flag_group": "cross_bench",
+   "n": 998
+  },
+  {
+   "basin": "midland",
+   "flag_group": "no_bench_at_tagged_depth",
+   "n": 4
+  },
+  {
+   "basin": "midland",
+   "flag_group": "sub_bench",
+   "n": 270
+  }
+ ],
+ "flags_precheck_pass": 1863,
+ "flags_on_human_calls": 72,
+ "human_calls_judged": 833,
+ "no_bench_near_band": {
+  "delaware": {
+   "<=120 ft": 11,
+   "120-300 ft": 13,
+   "300-600 ft": 49,
+   ">600 ft": 381
+  },
+  "midland": {
+   "<=120 ft": 4,
+   "120-300 ft": 9,
+   "300-600 ft": 17,
+   ">600 ft": 111
+  }
+ },
+ "no_bench": {
+  "delaware": {
+   "judged": 992,
+   "by_status": [
+    {
+     "tag": "(unmapped)",
+     "cons_status": "off_band",
+     "n": 1
+    },
+    {
+     "tag": "OTHER",
+     "cons_status": "flag",
+     "n": 11
+    },
+    {
+     "tag": "OTHER",
+     "cons_status": "no_evidence",
+     "n": 538
+    },
+    {
+     "tag": "OTHER",
+     "cons_status": "off_band",
+     "n": 442
+    }
+   ]
+  },
+  "midland": {
+   "judged": 212,
+   "by_status": [
+    {
+     "tag": "OTHER",
+     "cons_status": "flag",
+     "n": 4
+    },
+    {
+     "tag": "OTHER",
+     "cons_status": "no_evidence",
+     "n": 71
+    },
+    {
+     "tag": "OTHER",
+     "cons_status": "off_band",
+     "n": 137
+    }
+   ]
+  }
+ },
+ "band_test_vs_20261105": [
+  {
+   "basin": "delaware",
+   "wells": 27826,
+   "testable": 23822,
+   "disagree": 2179,
+   "disagree_pct": 9.15,
+   "wells_20261105": 28303,
+   "testable_20261105": 24118,
+   "disagree_20261105": 2364,
+   "disagree_pct_20261105": 9.8
+  },
+  {
+   "basin": "midland",
+   "wells": 28773,
+   "testable": 26857,
+   "disagree": 1130,
+   "disagree_pct": 4.21,
+   "wells_20261105": 28441,
+   "testable_20261105": 26522,
+   "disagree_20261105": 1447,
+   "disagree_pct_20261105": 5.46
+  }
+ ],
+ "wcc": {
+  "judged": 996,
+  "local_read": {
+   "no local WCB_2 or WCC band": 455,
+   "own band agrees": 274,
+   "WCB_2 band only, not decisive": 114,
+   "flag -> WCB_2": 54,
+   "flag -> WCD": 53,
+   "both bands, ambiguous": 20,
+   "WCC band only, off it": 10,
+   "flag -> WCB_1": 8,
+   "flag -> WCA_2": 4,
+   "flag -> WCA_1": 2,
+   "flag -> BS1_S": 1,
+   "flag -> BS2_S": 1
+  },
+  "in_wcc_extent": 773,
+  "lone": 35,
+  "wca_reference": 968,
+  "at_wcb2_depth_below_wca": {
+   "band_ft": [
+    400.0,
+    700.0
+   ],
+   "wells": 159,
+   "outside_wcc_extent": 49,
+   "local_read": {
+    "no local WCB_2 or WCC band": 81,
+    "own band agrees": 37,
+    "flag -> WCB_2": 23,
+    "WCB_2 band only, not decisive": 11,
+    "both bands, ambiguous": 4,
+    "WCC band only, off it": 2,
+    "flag -> WCB_1": 1
+   },
+   "by_county": {
+    "Eddy": 56,
+    "Culberson": 35,
+    "Reeves": 32,
+    "Lea": 31,
+    "Loving": 3,
+    "Ward": 2
+   },
+   "by_source": {
+    "enverus": 145,
+    "novi": 14
+   }
+  },
+  "outside_wcc_extent": {
+   "wells": 223,
+   "by_county": {
+    "Reeves": 61,
+    "Lea": 54,
+    "Culberson": 38,
+    "Loving": 26,
+    "Ward": 21,
+    "Eddy": 16,
+    "Pecos": 4,
+    "Winkler": 3
+   },
+   "median_extent_mi": 12.095893568807545
+  },
+  "grid": {
+   "sampled": 994,
+   "b1_pick_within_1mi": 640,
+   "below_wcb2_naming_ft_quartiles": {
+    "WCB_2": {
+     "0.1": -11.0,
+     "0.25": 44.0,
+     "0.5": 103.0,
+     "0.75": 214.0,
+     "0.9": 334.0
+    },
+    "WCC": {
+     "0.1": 159.0,
+     "0.25": 298.0,
+     "0.5": 410.0,
+     "0.75": 507.0,
+     "0.9": 584.0
+    }
+   }
+  },
+  "below_wca_ft_quartiles": {
+   "WCB_2": {
+    "0.1": 352.0,
+    "0.25": 448.0,
+    "0.5": 528.0,
+    "0.75": 645.0,
+    "0.9": 745.0
+   },
+   "WCC": {
+    "0.1": 568.0,
+    "0.25": 720.0,
+    "0.5": 827.0,
+    "0.75": 931.0,
+    "0.9": 1012.0
+   }
+  }
+ },
+ "review_queue": {
+  "queued": 6,
+  "held_back": 9
+ },
+ "extra_queues": {
+  "delaware_wcc_wcb2": {
+   "queued": 54,
+   "held_back": 42
+  }
+ }
+}
