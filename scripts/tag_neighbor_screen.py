@@ -1,6 +1,6 @@
 """Neighbour-consistency screen on today's formation_blueox tags (read-only).
 
-    python -m scripts.tag_neighbor_screen --out docs/formation_tag_review/<date> [--cache <dir>]
+    python -m scripts.tag_neighbor_screen --out docs/formation_tag_review/<date> [--cache <dir>] [--queue <flag group>]
 
 Pulls the producing horizontals of both basins (box.tag_rule_inputs, every query under SET TRANSACTION READ ONLY),
 runs box.tag_neighbor_screen and writes tables, the flag list, the Delaware WCC block, the first review queue
@@ -106,7 +106,7 @@ def flag_map(s: pd.DataFrame, path: Path) -> None:
     plt.close(fig)
 
 
-def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT) -> dict[str, Any]:
+def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT, queues: tuple[str, ...] = ()) -> dict[str, Any]:
     out.mkdir(parents=True, exist_ok=True)
     f = pull(cache)
     w = ns.prepare(f["wells"], f["vendors"], f["extents"], f["exclusions"], today, p)
@@ -160,6 +160,13 @@ def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT
     q.insert(0, "item", range(1, len(q) + 1))
     q.to_csv(out / "review_queue.csv", index=False)
     held.to_csv(out / "review_queue_held_back.csv", index=False)
+    extra = {}
+    for g in queues:  # later batches, one file per flag group (anduin Tag review reads the same layout)
+        gq, gheld = ns.review_queue(s, pairs[p.radius_mi], g, p)
+        gq.insert(0, "item", range(1, len(gq) + 1))
+        gq.to_csv(out / f"review_queue_{g}.csv", index=False)
+        gheld.to_csv(out / f"review_queue_{g}_held_back.csv", index=False)
+        extra[g] = {"queued": len(gq), "held_back": len(gheld)}
     nb = s[s["tag"].isin(ns.NO_BENCH)]
     nb[["api10", "well_name", "operator", "basin", "county", "tag", "vendor_raw", "novi_code", "env_code", "depth_ft", "depth_source", "cons_status",
         "cons_nearest", "cons_nearest_delta", "cons_runner", "cons_runner_delta", "cons_suggest", "precheck", "in_box_extents"]].to_csv(
@@ -199,6 +206,7 @@ def run(out: Path, cache: Path | None, today: dt.date, p: ns.Params = ns.DEFAULT
                                                             .quantile([0.1, 0.25, 0.5, 0.75, 0.9]).round(0).to_dict() for t in ("WCB_2", "WCC")}},
                 "below_wca_ft_quartiles": {t: wb.loc[wb["tag"] == t, "below_wca_ft"].quantile([0.1, 0.25, 0.5, 0.75, 0.9]).round(0).to_dict() for t in ("WCB_2", "WCC")}},
         "review_queue": {"queued": len(q), "held_back": len(held)},
+        "extra_queues": extra,
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     return summary
@@ -208,10 +216,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--cache", type=Path, default=None)
+    ap.add_argument("--queue", action="append", default=[], metavar="FLAG_GROUP",
+                    help="also write review_queue_<group>.csv for this flag group (repeatable), e.g. delaware_wcc_wcb2")
     ap.add_argument("--today", type=dt.date.fromisoformat, default=dt.datetime.now(tz=dt.UTC).astimezone().date())
     a = ap.parse_args(argv)
-    s = run(a.out, a.cache, a.today)
-    print(json.dumps({k: s[k] for k in ("producing_horizontals", "judged", "set_aside", "consensus", "review_queue")}, indent=1, default=str))
+    s = run(a.out, a.cache, a.today, queues=tuple(a.queue))
+    print(json.dumps({k: s[k] for k in ("producing_horizontals", "judged", "set_aside", "consensus", "review_queue", "extra_queues")}, indent=1, default=str))
     return 0
 
 
