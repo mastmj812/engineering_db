@@ -10,5 +10,6 @@ record are in `../2026-12-09/`.
 | `review_queue_delaware_wcc_wcb2_held_back.csv` | 42 | Same flag group, pre-check failed (20 WCC -> WCB_2, 22 WCB_2 -> WCC). Not queued. |
 | `review_queue.csv` | 6 | OTHER wells at a tagged depth that pass the pre-check today. New since 2026-12-09: the wells called then are now witnesses. Not queued. |
 | `review_queue_held_back.csv` | 9 | OTHER wells, pre-check failed. |
+| `review_queue_lea_east_wcc.csv` | 29 | Hand-picked, not a screen flag: every judged WCC-tagged producer within 8 mi of 3002547831 (eastern Lea), proposed WCB_2 on Michael's reading of 2026-12-11. The screen cannot flag these: the local Wolfcamp B interval carries almost no WCB_1 / WCB_2 tags to form a band. Median 310 ft below the local WCA_2 median (quartiles 210 to 398 ft). Two (LOE FEDERAL #801H, #802H) were already called WCB_2 in the batch above. Loaded in anduin as batch `lea-east-wcc-2026-12-11`. |
 
 Verdicts are recorded in anduin (Map -> Tag review) and come back as a card file. Nothing here changes a tag.
