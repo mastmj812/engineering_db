@@ -92,6 +92,19 @@ def test_wcc_at_wcb2_depth_is_flagged_and_lone_far_from_other_wcc():
     assert b.loc["0000000300", "local_read"] == "flag -> WCB_2"
 
 
+
+def test_delaware_wcb2_to_wcc_is_a_rejected_class_and_never_queued():
+    assert ns.flag_group("delaware", "WCC", "WCB_2") == "delaware_wcc_wcb2"
+    assert ns.flag_group("delaware", "WCB_2", "WCC") == ns.REJECTED_GROUP      # Michael 2026-12-14: right on 7 of 35
+    assert ns.flag_group("midland", "WCB_2", "WCC") == "cross_bench"           # the decision is Delaware only
+    rows = [r for r in _stack() if r["live"] != "WCB_2"]
+    rows += [_well(300, "WCB_2", 11_480, 0.2)]                     # WCB_2 tag in the WCC band
+    _, s, pairs, _ = _run(rows)
+    f = s.set_index("api10").loc["0000000300"]
+    assert f["cons_status"] == "flag" and f["cons_suggest"] == "WCC" and f["flag_group"] == ns.REJECTED_GROUP
+    q, held = ns.review_queue(s, pairs[ns.DEFAULT.radius_mi], "delaware_wcc_wcb2")
+    assert "0000000300" not in set(q["api10"]) | set(held["api10"])
+
 def test_precheck_holds_back_a_flag_the_wider_radius_does_not_repeat():
     rows = _stack() + [_well(500, "OTHER", 10_615, 0.25)]
     # six wells 1.7 mi away carry BS3_S at the same depth: inside 2 mi the larger band takes the suggestion

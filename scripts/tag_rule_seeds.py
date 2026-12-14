@@ -52,6 +52,7 @@ CARD_SETS: list[tuple[str, int]] = [
     ("wcc-wcb2-cards-2026-12-11", 3), ("lea-east-wcc-cards-2026-12-11", 3),
     ("wcc-wcd-cards-2026-12-14", 3), ("delaware-wcd-cards-2026-12-14", 3),
     ("wcc-wcb2-round2-cards-2026-12-14", 3),
+    ("wcc-wcb2-class-accepted-2026-12-14", 3),   # not carded: the screen's accepted class, every verdict ACCEPT
 ]
 # Card sets that re-judge wells which already carry a human call (input = that call). A verdict with a code replaces
 # the earlier call, including a pre-rule override row; a hold leaves the earlier call as it stands.
