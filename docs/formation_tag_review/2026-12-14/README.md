@@ -54,3 +54,14 @@ Michael chose to card these instead of seeding them by class: the uncarded class
 this is the first pass whose evidence partly rests on wells nobody looked at. 12 of the 17 have at least one uncarded
 class row among the neighbours shown on the card (29 in all, of 40 neighbours per card). WCB_2 -> WCC flags are no
 longer queued (rejected class).
+
+## Delaware WCC -> WCB_2, round four (same day)
+
+`review_queue_delaware_wcc_wcb2_round4.csv` (10 wells; loaded in anduin as batch `wcc-wcb2-round4-2026-12-14`): the
+uncalled Delaware WCC -> WCB_2 flags of a live run after round three's 17 calls were loaded. 6 pass the pre-check
+(Culberson 3, Reeves 2, Eddy 1), 4 are held back (Eddy 2, Reeves 2). Same pads as round three (HH SO, BATTLESHIP 80,
+ROULETTE, CHUTE BUSTER).
+
+Carded, not seeded by class: 7 of the 10 sit 95 to 118 ft from the local WCB_2 band median, against the 120 ft limit,
+so these are the edge of the band. 6 of the 10 have at least one uncarded class row among the neighbours on the card.
+Wells raised per screen pass in this class: 54, 51, 29, 22, 17, 10.
