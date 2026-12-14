@@ -1,0 +1,60 @@
+import sys, numpy as np, pandas as pd
+S="C:/Users/MichaelMast/AppData/Local/Temp/claude/s/644564889363/scratchpad/"
+w=pd.read_pickle(S+"screen-cache-2026-12-14/prepared.pkl")
+de=w[w.basin=="delaware"]; ok=de[de.set_aside.isna()].reset_index(drop=True)
+wit=ok[ok.witness & ~ok.tag.isin(["WCD","OTHER"]) & ok.tag.notna()]
+wca=wit[wit.tag.isin(["WCA_1","WCA_2","WCXY"])]
+MI=1609.344; BAND_MI=2.0; NEAR_FT=150; DEEP_FT=1000
+pen=ok[(ok.tag=="OTHER")&(ok.novi_raw.fillna("").str.contains("PENN")|ok.env_raw.fillna("").str.contains("LOWER PENN"))]
+subj=pd.concat([ok[ok.tag=="WCD"],pen])
+def _bw(x):
+    m=np.hypot(wca.x-x.x,wca.y-x.y)/MI<=3.0
+    return (x.depth_ft-wca.depth_ft[m].median()) if m.sum()>=3 else np.nan
+ref={}
+for t in ("WCB_1","WCB_2","WCC"):
+    xx=wit[wit.tag==t]; xx=xx.sample(min(500,len(xx)),random_state=1); ref[t]=float(pd.Series([_bw(x) for x in xx.itertuples()]).median())
+CUT1=ref["WCB_1"]/2; CUT2=(ref["WCB_1"]+ref["WCB_2"])/2; CUT3=(ref["WCB_2"]+ref["WCC"])/2
+print("basin medians below WCA:",{k:round(v) for k,v in ref.items()},"cuts:",round(CUT1),round(CUT2),round(CUT3),DEEP_FT)
+rows=[]
+for r in subj.itertuples():
+    dist=np.hypot(wit.x-r.x,wit.y-r.y)/MI
+    loc=wit[dist<=BAND_MI]
+    b=loc.groupby("tag").depth_ft.agg(["size","median"]); b=b[b["size"]>=3]
+    b["delta"]=(b["median"]-r.depth_ft).abs(); b=b.sort_values("delta")
+    m3=np.hypot(wca.x-r.x,wca.y-r.y)/MI<=3.0
+    bw=(r.depth_ft-wca.depth_ft[m3].median()) if m3.sum()>=3 else np.nan
+    deepest=b["median"].max() if len(b) else np.nan
+    prop=basis=None; med=delta=n=run=margin=None
+    if len(b) and b.delta.iloc[0]<=NEAR_FT:
+        prop=b.index[0]; med=b["median"].iloc[0]; delta=b.delta.iloc[0]; n=int(b["size"].iloc[0]); basis="local band"
+        if len(b)>1: run=b.index[1]; margin=b.delta.iloc[1]-delta
+    elif (not np.isnan(bw) and bw>=DEEP_FT) or (len(b) and r.depth_ft-deepest>NEAR_FT and b["median"].idxmax() in ("WCC","WCB_2") and (np.isnan(bw) or bw>=DEEP_FT)):
+        prop="WCD"; basis="deeper than local WCC range"
+    if prop is None and not np.isnan(bw) and bw>=CUT1:
+        prop="WCB_1" if bw<CUT2 else "WCB_2" if bw<CUT3 else "WCC"; basis="depth below local WCA (basin cut-offs)"
+    if r.api10=="3002552883" and prop is None: prop="WCD"; basis="Michael's reference Penn shale well (no local band)"
+    if r.tag=="OTHER" and prop!="WCD": continue   # Penn-string OTHER wells: only the deep ones
+    rows.append(dict(api10=r.api10,well_name=r.well_name,operator=r.operator,basin="delaware",state_code=r.state_code,county=r.county,
+        current_tag=r.tag,tag_source=r.live_source,novi_raw=r.novi_raw,env_raw=r.env_raw,proposed=prop,proposal_basis=basis or "none: no local band within 150 ft",
+        depth_ft=round(r.depth_ft),depth_source=r.depth_source,tvd_ft=r.tvd_ft,band_med_ft=None if med is None else round(med),
+        delta_ft=None if delta is None else round(delta),witnesses=n,runner_up=run,margin_ft=None if margin is None else round(margin),
+        below_local_wca_ft=None if np.isnan(bw) else round(bw),x=r.x,y=r.y))
+q=pd.DataFrame(rows)
+# Sandra Jean 805H explicitly
+if "3002552883" not in set(q.api10): print("805H missing"); 
+q["flag_class"]=np.where(q.current_tag=="OTHER","delaware OTHER (Penn string)->WCD",np.where(q.proposed.isna(),"delaware WCD, no proposal",np.where(q.proposed=="WCD","delaware WCD stays WCD","delaware WCD->"+q.proposed.fillna(""))))
+nb=[]
+for r in q.itertuples():
+    dd=np.hypot(ok.x-r.x,ok.y-r.y)/MI
+    for rad in (1.5,3.0):
+        s=ok[(dd<=rad)&(ok.api10!=r.api10)].assign(dd=dd).sort_values("dd").api10.dropna().astype(str).head(40)
+        if len(s)>=8: break
+    nb.append(";".join(s))
+q["neighbour_api10s"]=nb
+order={"delaware OTHER (Penn string)->WCD":0}
+q=q.sort_values(["flag_class","county","well_name"]).drop(columns=["x","y"]).reset_index(drop=True)
+q.insert(0,"item",range(1,len(q)+1)); q["verdict"]=""; q["note"]=""
+print(len(q)); print(q.flag_class.value_counts().to_string()); print(pd.crosstab(q.flag_class,q.proposal_basis).to_string())
+print(q[q.api10.isin(["3002552883","3002552682"])][["item","api10","well_name","current_tag","proposed","proposal_basis","delta_ft","below_local_wca_ft"]].to_string())
+print("neighbours min/med:",q.neighbour_api10s.str.count(";").add(1).where(q.neighbour_api10s!="",0).describe()[["min","50%"]].to_dict())
+if len(sys.argv)>1: q.to_csv(sys.argv[1],index=False)

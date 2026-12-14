@@ -1,0 +1,28 @@
+# Delaware WCD review queue (2026-12-14)
+
+Michael, 2026-12-14: WCD should mean the Pennsylvanian shale just below the Wolfcamp (the Midland Wolfcamp D / Cline).
+In the Delaware most WCD tags do not sit there. This queue puts every judged Delaware WCD-tagged producer in front of
+him, plus the deep Pennsylvanian-string wells that are tagged OTHER today. Nothing here changes a tag.
+
+`review_queue_delaware_wcd.csv` (173 wells; loaded in anduin as batch `delaware-wcd-2026-12-14`):
+
+| Class | Wells | Proposal |
+|---|---|---|
+| WCD -> WCC | 54 | 30 sit within 150 ft of a local WCC band; 24 by depth below local WCA |
+| WCD stays WCD | 51 | 1,000 ft or more below local WCA, or more than 150 ft below the deepest local band |
+| WCD -> WCB_2 | 18 | 11 local band, 7 by depth below WCA |
+| WCD -> WCB_1 | 9 | 1 local band, 8 by depth below WCA |
+| WCD -> WCA_1 / WCA_2 | 5 | local band |
+| WCD, no proposal | 22 | no local band within 150 ft and no usable WCA reference, or shallower than the WCB_1 cut |
+| OTHER (Pennsylvanian string) -> WCD | 14 | 13 at 1,000 ft or more below local WCA; plus SANDRA JEAN 23 FEDERAL COM #805H, his reference well |
+
+How a proposal is made (a starting point for the reviewer, not a rule):
+
+1. Local band: benches with 3 or more judged witness wells within 2 mi (WCD and OTHER wells never form a band). If the
+   nearest band median is within 150 ft of the well, that bench is proposed.
+2. Otherwise, deep: 1,000 ft or more below the local Wolfcamp A median (3 mi, 3 or more wells) keeps WCD.
+3. Otherwise, depth below local Wolfcamp A against basin medians (WCB_1 271 ft, WCB_2 526 ft, WCC 846 ft; cut-offs at
+   136 / 399 / 686 ft). Below 136 ft no bench is proposed.
+
+Not in the queue: 27 Delaware WCD-tagged wells set aside by the usual rules (planned survey, or a round-100 header depth
+with no survey). `build_delaware_wcd_queue.py.txt` is the one-off script that wrote the file, kept for the record.
