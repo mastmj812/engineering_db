@@ -774,6 +774,7 @@ api10,corrected_code,was,note
 3002550893,WCB_2,WCC,tagrule carded 2026-12-11 lea-east-wcc-cards-2026-12-11 card 2 (Step 3): AGREE on proposed WCB_2
 3002550986,WCB_2,WCC,tagrule carded 2026-12-11 lea-east-wcc-cards-2026-12-11 card 4 (Step 3): AGREE on proposed WCB_2
 3002550987,WCA_1,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 90 (Step 3): AGREE on proposed WCA_1
+3002550988,WCA_1,OTHER,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 1 (Step 3): AGREE on proposed WCA_1
 3002551026,BS3_S,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 47 (Step 3): ACCEPT on proposed BS3_S
 3002551155,WCB_2,WCC,tagrule carded 2026-12-11 lea-east-wcc-cards-2026-12-11 card 5 (Step 3): AGREE on proposed WCB_2
 3002551156,WCB_2,WCC,tagrule carded 2026-12-11 lea-east-wcc-cards-2026-12-11 card 11 (Step 3): AGREE on proposed WCB_2
@@ -991,6 +992,7 @@ api10,corrected_code,was,note
 4217335941,WCA_1,WCA_1,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 96 (Step 3): ACCEPT on proposed WCA_1
 4217335956,WCD,OTHER,tagrule carded 2026-11-11 shadow1-queue-cards-2026-11-11 card 15 (Step 3): ACCEPT on proposed WCD
 4217335958,WCD,OTHER,tagrule carded 2026-11-11 shadow1-queue-cards-2026-11-11 card 16 (Step 3): ACCEPT on proposed WCD
+4217336023,WCD,OTHER,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 2 (Step 3): AGREE on proposed WCD
 4217336024,WCD,OTHER,tagrule carded 2026-11-11 shadow1-queue-cards-2026-11-11 card 17 (Step 3): ACCEPT on proposed WCD
 4217336040,WCD,OTHER,tagrule carded 2026-11-11 shadow1-queue-cards-2026-11-11 card 18 (Step 3): ACCEPT on proposed WCD
 4217336047,WCD,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 91 (Step 3): ACCEPT on proposed WCD
@@ -1187,6 +1189,7 @@ api10,corrected_code,was,note
 4238936756,WCB_2,WCC,tagrule carded 2026-12-11 wcc-wcb2-cards-2026-12-11 card 50 (Step 3): AGREE on proposed WCB_2
 4238936805,WCC,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 167 (Step 3): AGREE on proposed WCC
 4238936849,BS3_S,BS3_S,tagrule carded 2026-11-09 policy-v1-cards-2026-11-09/step1 card 20 (Step 1): BS3_S on proposed WCA_1
+4238936854,WCB_1,OTHER,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 3 (Step 3): AGREE on proposed WCB_1
 4238936947,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-class-accepted-2026-12-14 card 12 (Step 3): ACCEPT on proposed WCB_2
 4238937097,WCB_1,WCA_2,tagrule carded 2026-11-06 v5-cards-2026-11-06 card 47 (Step 1): WCB_1 on proposed WCB_1
 4238937099,WCB_1,WCA_2,tagrule carded 2026-11-06 v5-cards-r2-2026-11-06 card 83 (Step 1): WCB_1 on proposed WCB_1
@@ -1204,6 +1207,7 @@ api10,corrected_code,was,note
 4238938767,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-round3-cards-2026-12-14 card 15 (Step 3): AGREE on proposed WCB_2
 4238938768,WCC,WCC,tagrule carded 2026-12-14 wcc-wcd-cards-2026-12-14 card 29 (Step 3): REJECT on proposed WCD
 4238938769,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-round4-cards-2026-12-14 card 9 (Step 3): AGREE on proposed WCB_2
+4238938876,WCB_2,WCC,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 6 (Step 3): AGREE on proposed WCB_2
 4238938966,BS1_S,BS2_C,tagrule carded 2026-11-09 policy-v1-cards-2026-11-09/step1 card 15 (Step 1): ACCEPT on proposed BS1_S
 4238938972,WCB_1,WCA_2,tagrule carded 2026-11-06 v5-cards-2026-11-06 card 48 (Step 1): WCB_1 on proposed WCB_1
 4238939163,WCD,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 59 (Step 3): AGREE on proposed WCD
@@ -1250,6 +1254,7 @@ api10,corrected_code,was,note
 4241332876,WCB_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 83 (Step 3): ACCEPT on proposed WCB_1
 4241332877,WCB_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 84 (Step 3): ACCEPT on proposed WCB_1
 4241332878,WCB_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 85 (Step 3): ACCEPT on proposed WCB_1
+4241332888,WCB_1,OTHER,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 4 (Step 3): AGREE on proposed WCB_1
 4241332919,WCB_1,OTHER,tagrule carded 2026-12-09 neighbor-screen-cards-2026-12-09 card 28 (Step 3): AGREE on proposed WCB_1
 4241332927,WCB_1,OTHER,tagrule carded 2026-12-09 neighbor-screen-cards-2026-12-09 card 26 (Step 3): AGREE on proposed WCB_1
 4241332952,WCB_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 86 (Step 3): ACCEPT on proposed WCB_1
@@ -1273,6 +1278,7 @@ api10,corrected_code,was,note
 4247537237,WCC,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 170 (Step 3): AGREE on proposed WCC
 4247537313,WCA_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 54 (Step 3): ACCEPT on proposed WCA_1
 4247537346,WCA_2,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 61 (Step 3): ACCEPT on proposed WCA_2
+4247537422,WCB_1,OTHER,tagrule carded 2026-12-14 other-round2-cards-2026-12-14 card 5 (Step 3): AGREE on proposed WCB_1
 4247537575,WCA_2,WCA_2,tagrule carded 2026-11-06 v5-cards-2026-11-06 card 49 (Step 1): WCA_2 on proposed WCB_1
 4247537907,WCB_1,OTHER,tagrule carded 2026-11-08 v5_2-cards-2026-11-08 card 63 (Step 3): ACCEPT on proposed WCB_1
 4247537910,WCB_2,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 119 (Step 3): AGREE on proposed WCB_2
