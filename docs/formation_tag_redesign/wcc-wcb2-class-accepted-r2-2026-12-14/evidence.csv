@@ -1,0 +1,23 @@
+section,api10,well_name,operator,county,tag_source,vendor_raw,depth_ft,band_med_ft,delta_ft,witnesses,precheck
+delaware WCC->WCB_2,4210932648,SILVER CHARM 1 UNIT 1H,Devon,Culberson,enverus,WOLFCAMP C,10288.0,10242.0,46.0,7,pass
+delaware WCC->WCB_2,4210932650,SEA HERO 13 STATE UNIT 1H,Devon,Culberson,enverus,WOLFCAMP C,10306.0,10238.0,68.0,6,pass
+delaware WCC->WCB_2,4210932813,CHUTE BUSTER 62 622H,ConocoPhillips,Culberson,enverus,WOLFCAMP C,9821.0,9756.0,65.0,3,pass
+delaware WCC->WCB_2,4210933225,ELBOW DOWN 82 824H,ConocoPhillips,Culberson,enverus,WOLFCAMP C,9819.0,9756.0,63.0,3,pass
+delaware WCC->WCB_2,4210933231,TWISTER STATE 1H,ConocoPhillips,Culberson,enverus,WOLFCAMP C,10405.0,10310.0,96.0,3,pass
+delaware WCC->WCB_2,4210933233,TWISTER STATE 3H,ConocoPhillips,Culberson,enverus,WOLFCAMP C,10378.0,10310.0,68.0,3,pass
+delaware WCC->WCB_2,3001539861,DIAMONDBACK 22 STATE COM #003H,ConocoPhillips,Eddy,enverus,WOLFCAMP C,10356.0,10374.0,18.0,3,pass
+delaware WCC->WCB_2,3001542659,MACHO GRANDE STATE #002H,ConocoPhillips,Eddy,enverus,WOLFCAMP C,10968.0,10874.0,94.0,17,pass
+delaware WCC->WCB_2,3001545990,HH SO 8 5 FEDERAL 004 #004H,Chevron,Eddy,enverus,WOLFCAMP C,9901.0,9832.0,69.0,5,pass
+delaware WCC->WCB_2,3001545992,HH SO 8 5 FEDERAL 004 #006H,Chevron,Eddy,enverus,WOLFCAMP C,9763.0,9832.0,69.0,5,pass
+delaware WCC->WCB_2,3001549967,POTATO BABY STATE COM #901H,ConocoPhillips,Eddy,enverus,WOLFCAMP C,10407.0,10309.0,98.0,14,pass
+delaware WCC->WCB_2,3001550007,POTATO BABY STATE COM #906H,ConocoPhillips,Eddy,enverus,WOLFCAMP C,10372.0,10294.0,78.0,15,pass
+delaware WCC->WCB_2,3001554587,DELAWARE RANCH 11 14 FEDERAL COM #875H,Mewbourne,Eddy,enverus,WOLFCAMP C,10410.0,10396.0,14.0,5,pass
+delaware WCC->WCB_2,3001554822,CB SE 5 32 FEDERAL COM #606H,Chevron,Eddy,enverus,WOLFCAMP C,10809.0,10876.0,68.0,16,pass
+delaware WCC->WCB_2,3001554848,CB SE 5 32 FEDERAL COM #708H,Chevron,Eddy,enverus,WOLFCAMP C,10964.0,10874.0,90.0,17,pass
+delaware WCC->WCB_2,3001557100,TAILS CC 10 3 FEDERAL COM #054H,Occidental,Eddy,enverus,WOLFCAMP C,10946.0,10922.0,24.0,23,pass
+delaware WCC->WCB_2 (held back),4210933012,HH SW 5 7HC,Chevron,Culberson,enverus,WOLFCAMP C,9658.0,9756.0,98.0,3,not the same at 2.0 mi (off_band)
+delaware WCC->WCB_2 (held back),4210933131,HH SW 5 1 18HC,Chevron,Culberson,enverus,WOLFCAMP C,9652.0,9756.0,104.0,3,not the same at 2.0 mi (off_band)
+delaware WCC->WCB_2 (held back),3001544895,POKER LAKE UNIT 18 BD #154H,Exxon Mobil,Eddy,enverus,WOLFCAMP C,11521.0,11517.0,4.0,3,contradicted inside 1.0 mi
+delaware WCC->WCB_2 (held back),3001544897,POKER LAKE UNIT 18 BD #161H,Exxon Mobil,Eddy,enverus,WOLFCAMP C,11564.0,11517.0,47.0,3,contradicted inside 1.0 mi
+delaware WCC->WCB_2 (held back),3001545989,HH SO 8 5 FEDERAL 004 #003H,Chevron,Eddy,enverus,WOLFCAMP C,9719.0,9832.0,113.0,5,not the same at 2.0 mi (off_band)
+delaware WCC->WCB_2 (held back),3001554854,CB SE 5 32 FEDERAL COM 3 #707H,Chevron,Eddy,enverus,WOLFCAMP C,10888.0,10864.0,24.0,15,contradicted inside 1.0 mi
