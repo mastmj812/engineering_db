@@ -1201,8 +1201,10 @@ api10,corrected_code,was,note
 4238938296,WCB_1,WCA_2,tagrule carded 2026-11-06 v5-cards-r2-2026-11-06 card 85 (Step 1): WCB_1 on proposed WCB_1
 4238938326,WCB_2,WCB_2,tagrule carded 2026-12-14 wcc-wcb2-round2-cards-2026-12-14 card 61 (Step 3): REJECT on proposed WCC
 4238938373,WCB_2,WCC,tagrule carded 2026-12-11 wcc-wcb2-cards-2026-12-11 card 51 (Step 3): AGREE on proposed WCB_2
+4238938408,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-round6-cards-2026-12-14 card 1 (Step 3): AGREE on proposed WCB_2
 4238938472,WCC,WCD,tagrule carded 2026-12-14 delaware-wcd-cards-2026-12-14 card 169 (Step 3): AGREE on proposed WCC
 4238938649,WCC,WCC,tagrule carded 2026-12-14 wcc-wcd-cards-2026-12-14 card 25 (Step 3): REJECT on proposed WCD
+4238938655,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-round6-cards-2026-12-14 card 2 (Step 3): AGREE on proposed WCB_2
 4238938656,WCC,WCC,tagrule carded 2026-12-14 wcc-wcd-cards-2026-12-14 card 26 (Step 3): REJECT on proposed WCD
 4238938767,WCB_2,WCC,tagrule carded 2026-12-14 wcc-wcb2-round3-cards-2026-12-14 card 15 (Step 3): AGREE on proposed WCB_2
 4238938768,WCC,WCC,tagrule carded 2026-12-14 wcc-wcd-cards-2026-12-14 card 29 (Step 3): REJECT on proposed WCD
