@@ -35,7 +35,7 @@ FLAG_COLS = ["api10", "well_name", "operator", "basin", "state_code", "county", 
              "cons_suggest_med", "cons_nearest_delta", "cons_own_med", "cons_own_n", "cons_own_delta", "cons_runner", "cons_runner_delta",
              "margin_ft", "same_code_nearest_mi", "lone_tag", "in_box_extents", "precheck", "midpoint_lon", "midpoint_lat"]
 GROUP_COLOURS = {"no_bench_at_tagged_depth": "#d62728", "delaware_wcc_wcb2": "#9467bd", "cross_bench": "#ff7f0e", "sub_bench": "#1f77b4",
-                 "thin_wca_split": "#7f7f7f"}
+                 "thin_wca_split": "#7f7f7f", "rejected_class": "#c7c7c7"}
 
 
 def _git_sha() -> str:

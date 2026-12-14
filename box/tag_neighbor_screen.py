@@ -138,14 +138,21 @@ def same_code_nearest_mi(d: pd.DataFrame) -> np.ndarray:
     return out
 
 
+# Class decisions on this screen's own flags (Michael, 2026-12-14, after 120 carded wells): Delaware WCC -> WCB_2 is
+# accepted (right on 83 of 85), Delaware WCB_2 -> WCC is rejected (right on 7 of 35). A rejected class is still counted
+# in the tables but never queued for review.
+REJECTED_GROUP = "rejected_class"
+
 def flag_group(basin: str, tag: str, suggest: str | None) -> str | None:
     """Review grouping of a flag. Order matters: the first that applies."""
     if suggest is None:
         return None
     if tag in NO_BENCH:
         return "no_bench_at_tagged_depth"
-    if basin == "delaware" and {tag, suggest} == {"WCC", "WCB_2"}:
+    if basin == "delaware" and (tag, suggest) == ("WCC", "WCB_2"):
         return "delaware_wcc_wcb2"
+    if basin == "delaware" and (tag, suggest) == ("WCB_2", "WCC"):
+        return REJECTED_GROUP
     if tag in WCA_FAMILY and suggest in WCA_FAMILY:
         return "thin_wca_split"
     if tag[:3] == suggest[:3]:
