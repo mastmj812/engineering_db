@@ -65,3 +65,23 @@ ROULETTE, CHUTE BUSTER).
 Carded, not seeded by class: 7 of the 10 sit 95 to 118 ft from the local WCB_2 band median, against the 120 ft limit,
 so these are the edge of the band. 6 of the 10 have at least one uncarded class row among the neighbours on the card.
 Wells raised per screen pass in this class: 54, 51, 29, 22, 17, 10.
+
+## Delaware WCC -> WCB_2, round five (same day)
+
+`review_queue_delaware_wcc_wcb2_round5.csv` (3 wells; loaded in anduin as batch `wcc-wcb2-round5-2026-12-14`): the
+uncalled Delaware WCC -> WCB_2 flags of a live run after round four's 10 calls were loaded. WAR ADMIRAL 18 FEE 1H
+(Culberson) and JACK FEDERAL #001H (Eddy) pass the pre-check; BIG KAHUNA 8H (Reeves) is held back. All three carry
+Enverus `WOLFCAMP C` with Novi's generic `WOLFCAMP B`.
+
+Wells raised per screen pass in this class: 54, 51, 29, 22, 17, 10, 3.
+
+## Where the overridden WCC tags came from (asked 2026-12-14)
+
+Of the 209 Delaware wells moved off WCC by a human call through round four (204 to WCB_2): 179 carry Enverus
+`WOLFCAMP C` only, 23 Novi `WOLFCAMP C` only, 4 both, 3 neither. On 167 of them Novi says the generic `WOLFCAMP B`,
+which sql/16 treats as coarse and defers to Enverus. Novi's `WOLFCAMP C` is small (261 Delaware wells of all types
+against 2,347 for Enverus) and Enverus agrees with it on only 41.
+
+The Enverus tag is not wrong as a whole: 711 unreviewed Enverus-C wells with a local WCA depth sit a median 844 ft
+below it (middle half 745 to 944 ft), against 536 ft (450 to 675 ft) for WCB_2-tagged wells. The overrides are the
+shallow tail of that population.
