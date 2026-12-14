@@ -97,3 +97,9 @@ round five's calls were loaded:
 - item 6: ALPHA STATE 7H (Reeves), the one uncalled Delaware WCC -> WCB_2 flag left, held back, 110 ft from the band.
 
 Delaware WCC -> WCB_2 wells raised per screen pass: 54, 51, 29, 22, 17, 10, 3, 1.
+
+## Delaware WCC -> WCB_2, round six (same day)
+
+`review_queue_delaware_wcc_wcb2_round6.csv` (2 wells; loaded in anduin as batch `wcc-wcb2-round6-2026-12-14`): the
+uncalled Delaware WCC -> WCB_2 flags of a live run after the `other-round2` calls were loaded. EL JEFE 4H passes the
+pre-check (3 witnesses); ALPHA STATE 4H is held back (9 witnesses). Both Reeves, both 80 ft from the WCB_2 band median.
