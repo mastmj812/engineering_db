@@ -28,7 +28,8 @@ def test_seed_invariants():
     block = ov[ov["note"].str.startswith(seeds.BLOCK)]
     ex = built[seeds.EXCLUSIONS]
     assert set(block["api10"]).isdisjoint(ex["api10"])          # a SUSPECT TVD well is an exclusion, not a call
-    assert len(ex) == 25 and not ex["api10"].duplicated().any()  # 12 (v5.2), -1 re-carded as a call, +14 (sql/23 retired)
+    # 12 (v5.2), -1 re-carded as a call, +14 (sql/23 retired), +2 (Delaware WCD review 2026-12-14)
+    assert len(ex) == 27 and not ex["api10"].duplicated().any()
     assert {"4232943352", "4232945905", "4232946987", "4246139770"}.isdisjoint(ov["api10"])  # stale rows stay out
     sq = block.set_index("api10")["corrected_code"]
     assert sq["3001554499"] == "WCA_1" and sq["3002544497"] == "WCXY"  # later card sets win (SQUINTS, SALADO DRAW)
