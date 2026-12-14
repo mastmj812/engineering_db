@@ -85,3 +85,15 @@ against 2,347 for Enverus) and Enverus agrees with it on only 41.
 The Enverus tag is not wrong as a whole: 711 unreviewed Enverus-C wells with a local WCA depth sit a median 844 ft
 below it (middle half 745 to 944 ft), against 536 ft (450 to 675 ft) for WCB_2-tagged wells. The overrides are the
 shallow tail of that population.
+
+## OTHER at a tagged depth, round two, plus the last WCC -> WCB_2 well (same day)
+
+`review_queue_other_round2.csv` (6 wells; loaded in anduin as batch `other-round2-2026-12-14`), from a live run after
+round five's calls were loaded:
+
+- items 1-5: the wells tagged OTHER that sit in a local bench band and pass the pre-check (3 Delaware, 2 Midland).
+  Two carry Novi `PENNSYLVANIAN`, one Novi `CLINE` (Midland, proposed WCD), one `WOLFCAMP`, one
+  `WOLFCAMP C AND ABOVE`. The 10 held back by the pre-check are not in the batch.
+- item 6: ALPHA STATE 7H (Reeves), the one uncalled Delaware WCC -> WCB_2 flag left, held back, 110 ft from the band.
+
+Delaware WCC -> WCB_2 wells raised per screen pass: 54, 51, 29, 22, 17, 10, 3, 1.
