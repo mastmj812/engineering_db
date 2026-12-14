@@ -43,3 +43,14 @@ held back on 2026-12-11; 220 tag moves since then changed the flags, so the batc
 Of the 42 held back on 2026-12-11, 26 are among the 35 held back here, 4 now pass, 3 have since been called and 9 are
 no longer flagged. Left out: 16 flagged wells that already carry a human call (11 of them Michael's own REJECT on a
 WCB_2 -> WCC proposal from 2026-12-11, which the screen keeps raising).
+
+## Delaware WCC -> WCB_2, round three (same day, spot check of the accepted class)
+
+`review_queue_delaware_wcc_wcb2_round3.csv` (17 wells; loaded in anduin as batch `wcc-wcb2-round3-2026-12-14`): the
+uncalled Delaware WCC -> WCB_2 flags of a live run after the two class-accepted sets (29 + 22 wells, not carded) were
+loaded. 10 pass the pre-check (Eddy 6, Reeves 3, Culberson 1), 7 are held back (Eddy 3, Reeves 3, Culberson 1).
+
+Michael chose to card these instead of seeding them by class: the uncarded class rows now act as WCB_2 witnesses, so
+this is the first pass whose evidence partly rests on wells nobody looked at. 12 of the 17 have at least one uncarded
+class row among the neighbours shown on the card (29 in all, of 40 neighbours per card). WCB_2 -> WCC flags are no
+longer queued (rejected class).
