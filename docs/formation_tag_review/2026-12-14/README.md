@@ -26,3 +26,20 @@ How a proposal is made (a starting point for the reviewer, not a rule):
 
 Not in the queue: 27 Delaware WCD-tagged wells set aside by the usual rules (planned survey, or a round-100 header depth
 with no survey). `build_delaware_wcd_queue.py.txt` is the one-off script that wrote the file, kept for the record.
+
+## Delaware WCC / WCB_2, round two (same day)
+
+`review_queue_delaware_wcc_wcb2_round2.csv` (66 wells; loaded in anduin as batch `wcc-wcb2-round2-2026-12-14`): every
+Delaware WCC / WCB_2 flag of a live run after the day's loads that has no human call yet. Michael asked for the wells
+held back on 2026-12-11; 220 tag moves since then changed the flags, so the batch is today's list, split by class:
+
+| Class | Wells |
+|---|---|
+| WCC -> WCB_2, passes the pre-check | 27 |
+| WCC -> WCB_2, held back | 24 |
+| WCB_2 -> WCC, held back | 11 |
+| WCB_2 -> WCC, passes the pre-check | 4 |
+
+Of the 42 held back on 2026-12-11, 26 are among the 35 held back here, 4 now pass, 3 have since been called and 9 are
+no longer flagged. Left out: 16 flagged wells that already carry a human call (11 of them Michael's own REJECT on a
+WCB_2 -> WCC proposal from 2026-12-11, which the screen keeps raising).
