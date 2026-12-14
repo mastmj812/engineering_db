@@ -50,7 +50,7 @@ CARD_SETS: list[tuple[str, int]] = [
     ("human-call-review-2026-11-16", 3), ("sql23-retired-cards-2026-11-16", 3),
     ("box-stick-cards-2026-11-20", 3), ("neighbor-screen-cards-2026-12-09", 3),
     ("wcc-wcb2-cards-2026-12-11", 3), ("lea-east-wcc-cards-2026-12-11", 3),
-    ("wcc-wcd-cards-2026-12-14", 3),
+    ("wcc-wcd-cards-2026-12-14", 3), ("delaware-wcd-cards-2026-12-14", 3),
 ]
 # Card sets that re-judge wells which already carry a human call (input = that call). A verdict with a code replaces
 # the earlier call, including a pre-rule override row; a hold leaves the earlier call as it stands.
@@ -59,7 +59,7 @@ STEP1_DECISIONS = ["v5-cards-2026-11-06", "v5-cards-r2-2026-11-06", "policy-v1-c
                    "policy-v1-cards-2026-11-09/step1_round2"]
 STEP3_SCORE = "v5_2-cards-2026-11-08"
 # Card sets with SUSPECT TVD verdicts: each carries a depth_exclusions.csv (the depth judged and its source).
-EXCLUSION_SETS = [STEP3_SCORE, "sql23-retired-cards-2026-11-16"]
+EXCLUSION_SETS = [STEP3_SCORE, "sql23-retired-cards-2026-11-16", "delaware-wcd-cards-2026-12-14"]
 OTHER = "OTHER"
 _CODE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _CLASS = re.compile(r"^(?P<basin>\w+) (?P<frm>\S+)->(?P<to>\S+) \((?P<basis>\w+)\)$")

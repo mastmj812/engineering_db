@@ -1,0 +1,3 @@
+card,section,api10,basin,county,well_name,tag_kept,depth_ft,depth_source,tvd_ft,novi_raw,env_raw,reason,decided
+61,delaware WCD stays WCD,4238934331,delaware,Reeves,GALLATIN STATE 55-8 1H,WCD,12950.0,tvd_ft,12950.0,UNKNOWN,WOLFCAMP D,depth_suspect,"Michael 2026-12-14 (anduin tag review, delaware-wcd-2026-12-14, verdict SUSPECT TVD)"
+77,"delaware WCD, no proposal",4230137704,delaware,Loving,BLUE 34 312H,WCD,10325.0,tvd_ft,10325.0,BONE SPRING,WOLFCAMP D,depth_suspect,"Michael 2026-12-14 (anduin tag review, delaware-wcd-2026-12-14, verdict SUSPECT TVD)"
