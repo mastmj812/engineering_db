@@ -463,6 +463,19 @@ def main(argv: list[str] | None = None) -> int:
         base = g.dc_mm * 1e6 - UTURN_ADDER_USD
         ut_rows.append(f"  | {b} | {len(g):,} | " + " | ".join(f"{((base + x) / g.completed_lateral_ft).median():,.0f}" for x in (0.0, UTURN_ADDER_USD, 1.0e6)) + f" | {g.steven_dc_ft.median():,.0f} |")
     ut_tbl = "  | Basin | U-turn sticks | $0 (arc only) | $" + f"{UTURN_ADDER_USD / 1e6:.1f}" + " MM (used) | $1.0 MM | Steven D&C |\n  |---|---|---|---|---|---|\n" + "\n".join(ut_rows)
+    # How Steven's D&C behaves, measured on his numbers rather than stated: his method changed with the December 2026 capex.
+    shape_rows = []
+    for b, g in priced[priced.well_type == "single"].groupby("basin"):
+        y = g.steven_dc_mm.to_numpy() * 1e6
+        ll = g.completed_lateral_ft.to_numpy()
+        r2s = []
+        for X in (pd.get_dummies(g.formation_blueox).to_numpy(float) * ll[:, None], np.c_[np.ones(len(g)), ll, g.target_tvd_ft]):
+            k_, *_ = np.linalg.lstsq(X, y, rcond=None)
+            r2s.append(1 - (y - X @ k_).var() / y.var())
+        shape_rows.append(f"| {b} | {len(g):,} | {r2s[0]:.2f} | {r2s[1]:.2f} | ${k_[1]:,.0f} | ${k_[2]:,.0f} |")
+    shape_tbl = "\n".join(shape_rows)
+    ut_ratio = priced.groupby(["basin", "formation_blueox", "well_type"]).steven_ft.median().unstack()
+    ut_ratio = (ut_ratio["uturn"] / ut_ratio["single"]).dropna()
     chk = afe[afe.use_c == 1].copy()
     cd, cc_ = cost(p, "delaware", chk.tvd_ft.to_numpy(), chk.lateral_ft.to_numpy(), chk.lateral_ft.to_numpy())
     chk["ratio"] = (chk.drilling_usd + chk.completion_usd) / (cd + cc_)
@@ -566,9 +579,16 @@ All medians, over the sticks Steven has priced. Steven capex = his `capex_mm` on
 |---|---|---|---|---|---|---|
 {sv_tbl}
 
-Steven's capex is D&C plus a flat $1.0 MM of facilities (confirmed with Steven, 2026-12-02). Both columns are like for like:
+Steven's capex is D&C plus a flat $1.0 MM of facilities (confirmed with Steven, 2026-12-02, for the capex he
+used then; not re-confirmed for the capex model he brought in on 2026-12-05). On that basis both columns are like for like:
 D&C against his capex less $1.0 MM, DC&F against his capex. The two differ slightly only because the denominators differ.
-His number moves with bench name and lateral; this one moves with TVD and lateral. The bench table shows where they part.
+
+What his D&C follows, single-lateral wells: the share of its variation (R2) that one $/ft rate per bench explains, against a straight
+line in completed lateral and TVD. The slopes describe his numbers; they are not his inputs and nothing here is fitted to them.
+
+| Basin | Priced single-lateral sticks | R2, $/ft rate per bench | R2, lateral + TVD | $ per lateral ft | $ per ft of TVD |
+|---|---|---|---|---|---|
+{shape_tbl}
 
 ## Benchmark against Novi Intelligence (comparison only)
 
@@ -665,7 +685,7 @@ AFE D&C against the Delaware equation at each AFE's own lateral and TVD (pooling
 
 {ut_tbl}
 
-  Steven prices a U-turn at 1.15 x his single-well capex $/ft on every bench. The one public increment found is $0.16 MM (DJ Basin).
+  Steven's median U-turn capex $/ft is {ut_ratio.min():.2f}-{ut_ratio.max():.2f} x his single-well figure, depending on the bench (medians, not matched on lateral or TVD). The one public increment found is $0.16 MM (DJ Basin).
 - {(d.basis_flags != '').mean():.0%} of sticks carry at least one flag (U-turn, or lateral / TVD outside the AFE range (5 % tolerance) {lat_lo:,.0f}-{lat_hi:,.0f} ft and {tvd_lo:,.0f}-{tvd_hi:,.0f} ft).
 - Operator figures differ in what they include (D&C, DC&E, undefined "well cost") and in the denominator (lateral vs completed lateral).
 - Several AFE reads came from scanned PDFs; rows with a doubtful read are in the input table but out of the fit (`use_d` / `use_c` = 0).
