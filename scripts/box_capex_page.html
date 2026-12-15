@@ -1,0 +1,113 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>BOX capex: Steven vs Novi</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#191919;--muted:#666;--line:#e2e2e2;--panel:#fff;--accent:#1b64be;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--fg:#efefef;--muted:#9c9c9c;--line:#383838;--panel:#202020;--accent:#9dc8f7;--on:#191919}}
+*{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column} button{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0} .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;padding:5px 12px;cursor:pointer} .seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.ctl{display:flex;align-items:center;gap:8px;color:var(--muted)} .ctl .seg{color:var(--fg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+main{flex:1;display:flex;min-height:0} #map{flex:1;position:relative;min-width:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+aside{width:400px;border-left:1px solid var(--line);overflow:auto;padding:12px 14px}
+aside h2{font-size:14px;margin:0 0 2px} .m{color:var(--muted);font-size:12px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%} td,th{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;vertical-align:bottom} td:first-child,th:first-child{text-align:left} tr.t td{font-weight:600} aside label{cursor:pointer} aside p button{background:none;border:1px solid var(--line);border-radius:5px;padding:3px 10px;cursor:pointer;color:var(--fg)}
+.box{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+#leg{left:12px;bottom:36px} #leg i{display:inline-block;width:22px;height:5px;margin-right:7px;vertical-align:middle;border-radius:2px}
+#zoom{left:12px;top:12px;padding:0;display:flex;flex-direction:column} #zoom button{background:none;border:0;padding:5px 11px;cursor:pointer} #zoom button+button{border-top:1px solid var(--line)}
+#pop{display:none;width:300px} #pop button{float:right;border:0;background:none;color:var(--muted);cursor:pointer}
+#scale{position:absolute;left:12px;bottom:10px;border:1px solid var(--fg);border-top:0;height:6px;text-align:center;font-size:11px;line-height:0} #scale span{position:relative;top:-7px}
+#tab{display:none;flex:1;overflow:auto;padding:8px 20px 60px} #tab article{max-width:1080px;margin:0 auto} #tab h2{font-size:17px;margin:26px 0 6px} #tab .w{overflow-x:auto} #tab p,#tab li{max-width:76ch}
+#tab td:nth-child(2).l,#tab th.l{text-align:left} th.g{text-align:center;border-left:1px solid var(--line)} td.g{border-left:1px solid var(--line)}
+@media (max-width:820px){#leg{font-size:10px;line-height:1.3;padding:5px 7px} #leg .m{font-size:10px}main{flex-direction:column} #map{flex:none;height:60vh} aside{width:auto;border-left:0;border-top:1px solid var(--line);overflow:visible} body{height:auto} html,body{height:auto;min-height:100%}}
+</style></head><body>
+<header><h1>BOX capex: Steven vs Novi</h1><div class=seg id=basin></div><span class=sp></span><div class=seg id=view><button data-v=map>Map</button><button data-v=tab>Tables and notes</button></div></header>
+<header id=bar><div class=ctl>Show <div class=seg id=src></div></div><div class=ctl>Capex <div class=seg id=comp></div></div><div class=ctl>Unit <div class=seg id=unit></div></div></header>
+<main><div id=map><canvas id=cv></canvas><div class=box id=zoom><button id=zi aria-label="Zoom in">+</button><button id=zo aria-label="Zoom out">&minus;</button><button id=zf>Fit</button></div>
+<div class=box id=leg></div><div id=scale><span></span></div><div class=box id=pop></div></div><aside id=side></aside><div id=tab><article id=art></article></div></main>
+<script>
+// Self-contained: no map library, no tiles, no network. Sticks are drawn on a canvas in a local flat projection.
+const D=/*DATA*/null;
+// f = [bench, parts, Steven drilling, completion, facilities ($MM; null = not priced), Novi D&C, Novi total, name, completed ft, TVD ft, U-turn, state]
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),mq=matchMedia('(prefers-color-scheme: dark)');
+const KX=Math.cos(31.8*Math.PI/180),FT=364000;
+const SRC={gap:'Novi vs Steven',st:'Steven',nv:'Novi'},COMP={tot:'Total',dc:'Drill + complete',fac:'Facilities'};
+const BIN={tot:{mm:[6.5,7.5,8,8.5,9,10,12],ft:[650,750,850,925,1000,1075,1150],pct:[-20,-15,-10,-5,5,10,15,20],d:[-1.5,-1,-.5,-.25,.25,.5,1,1.5]},
+  dc:{mm:[5.5,6,6.5,7,7.5,8.5,10],ft:[525,600,675,750,825,900,975],pct:[-20,-15,-10,-5,5,10,15,20],d:[-1.5,-1,-.5,-.25,.25,.5,1,1.5]},
+  fac:{mm:[1.1,1.2,1.4,1.6,1.8,2,2.5],ft:[90,110,130,145,155,180,210],pct:[-40,-30,-20,-10,10,20,30,40],d:[-.6,-.4,-.2,-.1,.1,.2,.4,.6]}};
+const PAL={light:{seq:['#84b9f3','#6aabf1','#519ced','#338ced','#2370cd','#1b64be','#0f4a96','#0e3d7e'],div:['#0e3d7e','#1b64be','#338ced','#84b9f3','#a8a8a8','#f3a9a9','#ec7071','#d03536','#8f1c1f'],no:'#dedede'},
+  dark:{seq:['#1757ac','#1b64be','#2370cd','#338ced','#519ced','#6aabf1','#9dc8f7','#cce3fd'],div:['#b6d5f8','#6aabf1','#338ced','#2b5c96','#6a6a6a','#8a3d3e','#c94f50','#f07f80','#f9bcbc'],no:'#343434'}};
+let S={basin:null,src:'gap',comp:'tot',unit:'pct',view:'map'},M=null,made={},V={cx:0,cy:0,s:1},W=0,H=0,raf=0;
+const st=(f,c)=>f[2]===null?null:c==='fac'?f[4]:c==='dc'?f[2]+f[3]:f[2]+f[3]+f[4], nv=(f,c)=>c==='fac'?f[6]-f[5]:c==='dc'?f[5]:f[6];
+const gap=(f,c,u)=>{const a=st(f,c),b=nv(f,c);return a===null?null:u==='pct'?(b/a-1)*100:b-a;};
+const perft=(f,v)=>v===null?null:S.unit==='ft'?v*1e6/f[8]:v;
+const val=f=>S.src==='gap'?gap(f,S.comp,S.unit):perft(f,S.src==='st'?st(f,S.comp):nv(f,S.comp));
+const med=a=>{if(!a.length)return null;a.sort((x,y)=>x-y);const i=a.length>>1;return a.length%2?a[i]:(a[i-1]+a[i])/2;};
+const sg=(v,n)=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(n), money=(v,u)=>v===null?'\u2013':u==='ft'?'$'+Math.round(v).toLocaleString():'$'+v.toFixed(2);
+const gtxt=(v,u)=>v===null?'\u2013':u==='d'?sg(v,2):sg(v,1)+'%';
+const usd=(v,n)=>(v<0?'−':'')+'$'+Math.abs(v).toFixed(n);
+const cap=b=>b[0].toUpperCase()+b.slice(1),pal=()=>PAL[mq.matches?'dark':'light'];
+function make(b){const B=D.basins[b];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  const it=B.f.map(f=>({f,c:'',p:f[1].map(l=>{const a=new Float32Array(l.length*2);l.forEach((q,i)=>{const x=q[0]*KX,y=-q[1];a[2*i]=x;a[2*i+1]=y;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);});return a;})}));
+  return {B,it,box:[x0,y0,x1,y1],on:B.benches.map(()=>true)};}
+function style(){const P=pal(),b=BIN[S.comp][S.unit],c=S.src==='gap'?P.div:P.seq;for(const o of M.it){const v=val(o.f);if(v===null||o.f[2]===null){o.c=P.no;continue;}let i=0;while(i<b.length&&v>=b[i])i++;o.c=c[i];}}
+function fit(){const [a,b,c,d]=M.box;V.cx=(a+c)/2;V.cy=(b+d)/2;V.s=.94*Math.min(W/(c-a),H/(d-b));}
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}
+function draw(){raf=0;if(!M||!W)return;ctx.clearRect(0,0,W,H);const s=V.s,ox=W/2-V.cx*s,oy=H/2-V.cy*s,x0=-ox/s,x1=(W-ox)/s,y0=-oy/s,y1=(H-oy)/s,by={},no=pal().no;
+  for(const o of M.it){if(!M.on[o.f[0]])continue;const p=o.p[0];if(p[0]<x0-.1||p[0]>x1+.1||p[1]<y0-.1||p[1]>y1+.1)continue;(by[o.c]||(by[o.c]=[])).push(o);}
+  ctx.lineWidth=Math.max(.9,Math.min(4,s*.0011));ctx.lineCap=ctx.lineJoin='round';
+  for(const c of [no,...Object.keys(by).filter(k=>k!==no)]){if(!by[c])continue;ctx.beginPath();for(const o of by[c])for(const a of o.p){ctx.moveTo(a[0]*s+ox,a[1]*s+oy);for(let i=2;i<a.length;i+=2)ctx.lineTo(a[i]*s+ox,a[i+1]*s+oy);}ctx.strokeStyle=c;ctx.stroke();}
+  const mi=110/s*FT/5280,n=10**Math.floor(Math.log10(mi)),k=[5,2,1].find(q=>q*n<=mi)*n;$('scale').style.width=k*5280/FT*s+'px';$('scale').firstChild.textContent=k>=1?k+' mi':Math.round(k*5280).toLocaleString()+' ft';}
+const redraw=()=>{if(!raf)raf=requestAnimationFrame(draw);},hide=()=>{$('pop').style.display='none';};
+function zoom(px,py,k){const s=Math.max(20,Math.min(4e5,V.s*k)),wx=(px-W/2)/V.s+V.cx,wy=(py-H/2)/V.s+V.cy;V={s,cx:wx-(px-W/2)/s,cy:wy-(py-H/2)/s};hide();redraw();}
+function hit(px,py){const s=V.s,ox=W/2-V.cx*s,oy=H/2-V.cy*s;let best=null,bd=49;for(const o of M.it){if(!M.on[o.f[0]])continue;for(const a of o.p)for(let i=0;i+3<a.length;i+=2){const ax=a[i]*s+ox,ay=a[i+1]*s+oy,dx=a[i+2]*s+ox-ax,dy=a[i+3]*s+oy-ay,L=dx*dx+dy*dy;
+  let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));const e=(ax+t*dx-px)**2+(ay+t*dy-py)**2;if(e<bd){bd=e;best=o;}}}return best;}
+function popup(o,px,py){const f=o.f,p=$('pop'),r=(n,a,b)=>`<tr><td>${n}</td><td>${money(a)}</td><td>${money(b)}</td><td>${a===null||b===null?'\u2013':sg((b/a-1)*100,1)+'%'}</td></tr>`;
+  p.innerHTML=`<button aria-label=Close>&#10005;</button><b>${M.B.benches[f[0]]}</b> &middot; ${f[7]}${f[10]?' &middot; U-turn':''}<div class=m>${f[8].toLocaleString()} ft completed &middot; ${f[9].toLocaleString()} ft TVD &middot; ${f[11]}</div>
+  <table><tr><th>$MM</th><th>Steven</th><th>Novi</th><th>Gap</th></tr>${r('Drilling',f[2],null)}${r('Completion',f[3],null)}${r('Drill + complete',st(f,'dc'),f[5])}${r('Facilities',f[4],nv(f,'fac'))}${r('Total',st(f,'tot'),f[6])}</table>${f[2]===null?'<div class=m>Steven has not priced this location.</div>':''}`;
+  p.querySelector('button').onclick=hide;p.style.display='block';p.style.left=Math.max(4,Math.min(px+12,W-306))+'px';p.style.top=Math.max(4,Math.min(py+12,H-p.offsetHeight-6))+'px';}
+let dr=null;cv.onpointerdown=e=>{dr={x:e.offsetX,y:e.offsetY,cx:V.cx,cy:V.cy,mv:false};cv.setPointerCapture(e.pointerId);};
+cv.onpointermove=e=>{if(!dr)return;const dx=e.offsetX-dr.x,dy=e.offsetY-dr.y;if(Math.abs(dx)+Math.abs(dy)>3)dr.mv=true;if(dr.mv){V.cx=dr.cx-dx/V.s;V.cy=dr.cy-dy/V.s;hide();redraw();}};
+cv.onpointerup=e=>{const d=dr;dr=null;if(d&&!d.mv){const o=hit(e.offsetX,e.offsetY);o?popup(o,e.offsetX,e.offsetY):hide();}};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015));},{passive:false});
+$('zi').onclick=()=>zoom(W/2,H/2,1.6);$('zo').onclick=()=>zoom(W/2,H/2,1/1.6);$('zf').onclick=()=>{fit();hide();redraw();};
+function legend(){const u=S.unit,b=BIN[S.comp][u],P=pal(),g=S.src==='gap',c=g?P.div:P.seq,z=v=>u==='pct'?sg(v,0)+'%':u==='d'?sg(v,2):money(v,u);
+  let h=`<b>${SRC[S.src]}</b><div class=m>${COMP[S.comp]}, ${{pct:'% difference',d:'difference, $MM',mm:'$MM per well',ft:'$ per completed ft'}[u]}</div>`;
+  for(let i=c.length-1;i>=0;i--)h+=`<div><i style="background:${c[i]}"></i>${i==0?'below '+z(b[0]):i==b.length?z(b[i-1])+' and up':z(b[i-1])+' to '+z(b[i])}</div>`;
+  h+=`<div><i style="background:${P.no}"></i>not priced by Steven</div>`;if(g)h+='<div class=m>Red = Novi higher. Blue = Novi lower.</div>';$('leg').innerHTML=h;}
+function side(){const u=S.unit,vu=u==='ft'?'ft':'mm',gu=u==='d'?'d':'pct',c=S.comp,n=M.B.benches.length,A=[...Array(n)].map(()=>({n:0,s:[],v:[],g:[]})),T={n:0,s:[],v:[],g:[]};
+  for(const {f} of M.it){if(f[2]===null)continue;const k=vu==='ft'?1e6/f[8]:1,s=st(f,c)*k,v=nv(f,c)*k,g=gap(f,c,gu);for(const q of M.on[f[0]]?[A[f[0]],T]:[A[f[0]]]){q.n++;q.s.push(s);q.v.push(v);q.g.push(g);}}
+  const row=(q,l,k)=>`<tr${k?' class=t':''}><td>${l}</td><td>${q.n.toLocaleString()}</td><td>${money(med(q.s),vu)}</td><td>${money(med(q.v),vu)}</td><td>${gtxt(med(q.g),gu)}</td></tr>`;
+  const un=M.it.reduce((a,o)=>a+(o.f[2]===null),0);
+  $('side').innerHTML=`<h2>${cap(S.basin)}: ${COMP[c].toLowerCase()}</h2><div class=m>Medians, ${vu==='ft'?'$ per completed ft':'$MM per well'}. Gap = median of Novi vs Steven at each location${gu==='d'?', $MM':''}.</div>
+  <table><tr><th>Bench</th><th>Priced</th><th>Steven</th><th>Novi</th><th>Gap</th></tr>${row(T,'Benches shown',1)}${A.map((q,i)=>row(q,`<label><input type=checkbox data-i=${i} ${M.on[i]?'checked':''}> ${M.B.benches[i]}</label>`)).join('')}</table>
+  <p class=m><button id=all>Show all</button> <button id=none>Hide all</button></p><p class=m>${un.toLocaleString()} of ${M.it.length.toLocaleString()} locations have no Steven capex: they have no BOX forecast to price, or he has not priced them yet. They are grey on the map and left out of every number.</p><p class=m>Drag to pan, scroll to zoom, click a location for its costs.</p>`;
+  const up=()=>{hide();side();redraw();};$('side').querySelectorAll('input').forEach(e=>e.onchange=()=>{const i=e.dataset.i;M.on[i]=e.checked;up();$('side').querySelector(`[data-i="${i}"]`).focus();});$('all').onclick=()=>{M.on.fill(true);up();};$('none').onclick=()=>{M.on.fill(false);up();};}
+function seg(id,o,k,fn){$(id).innerHTML=Object.entries(o).map(([v,l])=>`<button data-k=${v} aria-pressed=${S[k]===v}>${l}</button>`).join('');$(id).querySelectorAll('button').forEach(e=>e.onclick=()=>{fn(e.dataset.k);sync();$(id).querySelector(`[data-k="${e.dataset.k}"]`).focus();});}
+function sync(){seg('src',SRC,'src',v=>{const g=v==='gap';if(g!==(S.src==='gap'))S.unit=g?'pct':'mm';S.src=v;});seg('comp',COMP,'comp',v=>S.comp=v);
+  seg('unit',S.src==='gap'?{pct:'%',d:'$MM'}:{mm:'$MM',ft:'$ per ft'},'unit',v=>S.unit=v);style();legend();side();hide();redraw();}
+function show(b){S.basin=b;M=made[b]||(made[b]=make(b));$('basin').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.k===b));size();fit();sync();}
+function setView(v){S.view=v;const t=v==='tab';$('view').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===v));$('tab').style.display=t?'block':'none';for(const i of ['map','side','bar','basin'])$(i).style.display=t?'none':'';if(!t&&M){size();redraw();}}
+function tables(){const C=['dc','fac','tot'],all=Object.entries(D.basins).flatMap(([b,B])=>B.f.filter(f=>f[2]!==null).map(f=>({b:cap(b),n:B.benches[f[0]],w:f[10]?'U-turn':'Single lateral',s:f[11],f})));
+  const T=(ks,hs)=>{const G=new Map();for(const r of all){const k=ks.map(q=>r[q]).join('|');G.has(k)?G.get(k).push(r.f):G.set(k,[r.f]);}
+    return `<div class=w><table><tr>${hs.map(()=>'<th></th>').join('')}<th></th>${C.map(c=>`<th class=g colspan=3>${COMP[c]}</th>`).join('')}</tr><tr>${hs.map(h=>`<th class=l>${h}</th>`).join('')}<th>Priced</th>${C.map(()=>'<th class=g>Steven</th><th>Novi</th><th>Gap</th>').join('')}</tr>`+
+    [...G].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,F])=>`<tr>${k.split('|').map(x=>`<td class=l>${x}</td>`).join('')}<td>${F.length.toLocaleString()}</td>${C.map(c=>{const u=c==='fac'?'d':'pct';return `<td class=g>${money(med(F.map(f=>st(f,c))))}</td><td>${money(med(F.map(f=>nv(f,c))))}</td><td>${gtxt(med(F.map(f=>gap(f,c,u))),u)}</td>`;}).join('')}</tr>`).join('')+'</table></div>';};
+  const L=D.lines.map(l=>`<tr><td>${cap(l.basin)}</td><td class=l>${l.what}</td><td>${usd(l.fixed,2)} MM</td><td>${usd(l.ft,0)}</td><td>${usd(l.tvd,0)}</td><td>${l.r2.toFixed(2)}</td></tr>`).join('');
+  $('art').innerHTML=`<p class=m>$MM per well, medians over the locations Steven has priced. The gap is the median of Novi vs Steven at each location: % for drill + complete and total, $MM for facilities. Medians do not add across a row.</p>
+  <h2>By basin</h2>${T(['b'],['Basin'])}<h2>By state</h2>${T(['b','s'],['Basin','State'])}<h2>By well type</h2>${T(['b','w'],['Basin','Well type'])}<h2>By bench</h2>${T(['b','n'],['Basin','Bench'])}
+  <h2>Where the numbers come from</h2><ul><li><b>Steven:</b> his drilling, completion and facilities cost for each location, as he pushed them ${D.pushed} (deck ${D.deck}, BOX runs ${D.runs}). The three pieces sum to his total on every priced location.</li>
+  <li><b>Novi:</b> Novi-implied cost, not a Novi figure for the location. Novi publishes a cost for its own planned wells. A straight line in lateral length and TVD was fitted to those costs in each basin, then applied to each BOX location at its completed lateral and TVD.</li>
+  <li><b>Facilities:</b> Novi's is its equip + tie-in cost. Whether that covers the same scope as Steven's facilities is not confirmed.</li>
+  <li><b>U-turns:</b> Novi's line uses completed lateral only, so it carries no extra cost for the turn. Steven's does.</li><li>Novi gives no split between drilling and completion.</li></ul>
+  <h2>The Novi lines</h2><div class=w><table><tr><th>Basin</th><th class=l>Cost</th><th>Fixed</th><th>Per ft of lateral</th><th>Per ft of TVD</th><th>R&sup2;</th></tr>${L}</table></div><p class=m>Built ${D.built}. Comparison only.</p>`;}
+$('basin').innerHTML=Object.keys(D.basins).map(b=>`<button data-k=${b}>${cap(b)}</button>`).join('');$('basin').querySelectorAll('button').forEach(e=>e.onclick=()=>show(e.dataset.k));
+$('view').querySelectorAll('button').forEach(e=>e.onclick=()=>setView(e.dataset.v));
+addEventListener('resize',()=>{if(S.view==='map'){size();redraw();}});mq.addEventListener('change',()=>sync());
+tables();setView('map');show(Object.keys(D.basins)[0]);
+</script></body></html>
