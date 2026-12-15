@@ -1,6 +1,6 @@
 # BOX D&C capex: first pass from public data
 
-Built 2026-12-15T09:31-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
+Built 2026-12-15T13:15-06:00 by `python -m scripts.box_capex_study`. Offline study, read-only. Nothing is stored in the warehouse or shown in an app.
 This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 
 ## The equation (per well, 2026 cost level)
@@ -12,7 +12,7 @@ This is a cost ASSUMPTION for review. No AFE of ours is in it yet.
 | Drilling, per ft of drilled lateral | $69/ft | $60/ft | level from operator $/ft; D share from AFEs |
 | Completion, per ft of completed lateral | $383/ft | $329/ft | level from operator $/ft; C share from AFEs |
 | Drilling, U-turn adder per well | $0.30 MM | $0.30 MM | PLACEHOLDER (your call, 2026-12-01); no U-turn cost data |
-| Facilities | $1.00 MM flat | $1.00 MM flat | Steven's flat figure (confirmed with him 2026-12-02) |
+| Facilities | $1.00 MM flat | $1.00 MM flat | flat assumption (your call, 2026-12-01) |
 
 `D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + 1.00`.
 The Midland column is the Delaware column times 0.857 (one basin factor on all of D&C); the U-turn adder is not scaled.
@@ -32,53 +32,33 @@ P10 / P50 / P90 here are the 10th / 50th / 90th percentile (P10 low), not SPE.
 | delaware | 45,648 | 6.40 / 7.44 / 8.88 | 690 / 788 / 912 | 773 / 890 / 1,043 | 42% |
 | midland | 32,957 | 5.11 / 6.12 / 8.10 | 543 / 626 / 728 | 610 / 727 / 859 | 44% |
 
-| Basin | Bench | Sticks | Median TVD ft | Median D&C $MM | D&C $/ft | DC&F $/ft | Steven D&C $/ft | D&C vs Steven D&C | Steven capex $/ft | DC&F vs Steven capex |
-|---|---|---|---|---|---|---|---|---|---|---|
-| delaware | AVA_0 | 476 | 9,106 | 6.96 | 813 | 951 | 796 | +2% | 933 | +2% |
-| delaware | AVA_1 | 1,057 | 9,315 | 7.25 | 745 | 846 | 780 | -4% | 881 | -4% |
-| delaware | AVA_2 | 1,134 | 9,698 | 7.34 | 753 | 854 | 791 | -5% | 892 | -4% |
-| delaware | BS1_S | 5,173 | 9,531 | 7.21 | 757 | 858 | 795 | -5% | 896 | -4% |
-| delaware | BS2_C | 2,657 | 10,131 | 7.40 | 768 | 869 | 814 | -6% | 929 | -6% |
-| delaware | BS2_S | 3,897 | 9,983 | 7.18 | 774 | 876 | 793 | -2% | 897 | -2% |
-| delaware | BS3_C | 6,664 | 10,445 | 7.47 | 781 | 883 | 808 | -3% | 911 | -3% |
-| delaware | BS3_S | 4,620 | 10,473 | 7.41 | 789 | 890 | 838 | -6% | 946 | -6% |
-| delaware | WCA_1 | 3,456 | 10,576 | 7.45 | 796 | 897 | 854 | -7% | 958 | -6% |
-| delaware | WCA_2 | 3,176 | 10,659 | 7.48 | 801 | 902 | 842 | -5% | 944 | -4% |
-| delaware | WCB_1 | 4,590 | 11,187 | 7.65 | 810 | 911 | 813 | -0% | 914 | -0% |
-| delaware | WCB_2 | 5,131 | 11,775 | 7.72 | 820 | 921 | 883 | -7% | 984 | -6% |
-| delaware | WCC | 2,647 | 10,847 | 7.58 | 787 | 888 | 840 | -6% | 941 | -6% |
-| delaware | WCXY | 970 | 11,167 | 7.62 | 804 | 905 | 862 | -7% | 963 | -6% |
-| midland | DEAN | 2,394 | 9,035 | 6.20 | 630 | 731 | 651 | -3% | 752 | -3% |
-| midland | JM | 3,293 | 8,398 | 6.06 | 618 | 719 | 621 | -1% | 722 | -0% |
-| midland | LSSH | 5,456 | 8,303 | 6.06 | 614 | 716 | 619 | -1% | 720 | -1% |
-| midland | MS | 4,088 | 8,050 | 5.99 | 610 | 712 | 601 | +2% | 702 | +1% |
-| midland | WCA_1 | 5,138 | 8,331 | 6.02 | 623 | 725 | 634 | -2% | 736 | -1% |
-| midland | WCB_1 | 4,459 | 8,679 | 6.09 | 634 | 738 | 650 | -2% | 751 | -2% |
-| midland | WCB_2 | 1,972 | 8,690 | 6.08 | 629 | 730 | 640 | -2% | 741 | -1% |
-| midland | WCC | 977 | 9,344 | 6.26 | 636 | 737 | 655 | -3% | 757 | -3% |
-| midland | WCD | 5,180 | 10,238 | 6.45 | 654 | 755 | 744 | -12% | 846 | -11% |
-
-All medians, over the sticks Steven has priced. Steven capex = his `capex_mm` on the default deck; Steven D&C = that less his flat $1.0 MM of facilities.
-
-## Benchmark against Steven's capex
-
-| Basin | Priced sticks | Steven D&C median $/ft | This model D&C median $/ft | D&C vs Steven D&C (median per stick) | DC&F vs Steven capex | Correlation of $MM |
+| Basin | Bench | Sticks | Median TVD ft | Median D&C $MM | D&C $/ft | DC&F $/ft |
 |---|---|---|---|---|---|---|
-| delaware | 40,558 | 817 | 790 | -1.9% | -1.7% | 0.93 |
-| midland | 24,689 | 643 | 625 | -1.6% | -1.3% | 0.94 |
+| delaware | AVA_0 | 476 | 9,106 | 6.96 | 813 | 951 |
+| delaware | AVA_1 | 1,057 | 9,315 | 7.25 | 745 | 846 |
+| delaware | AVA_2 | 1,134 | 9,698 | 7.34 | 753 | 854 |
+| delaware | BS1_S | 5,173 | 9,531 | 7.21 | 757 | 858 |
+| delaware | BS2_C | 2,657 | 10,131 | 7.40 | 768 | 869 |
+| delaware | BS2_S | 3,897 | 9,983 | 7.18 | 774 | 876 |
+| delaware | BS3_C | 6,664 | 10,445 | 7.47 | 781 | 883 |
+| delaware | BS3_S | 4,620 | 10,473 | 7.41 | 789 | 890 |
+| delaware | WCA_1 | 3,456 | 10,576 | 7.45 | 796 | 897 |
+| delaware | WCA_2 | 3,176 | 10,659 | 7.48 | 801 | 902 |
+| delaware | WCB_1 | 4,590 | 11,187 | 7.65 | 810 | 911 |
+| delaware | WCB_2 | 5,131 | 11,775 | 7.72 | 820 | 921 |
+| delaware | WCC | 2,647 | 10,847 | 7.58 | 787 | 888 |
+| delaware | WCXY | 970 | 11,167 | 7.62 | 804 | 905 |
+| midland | DEAN | 2,394 | 9,035 | 6.20 | 630 | 731 |
+| midland | JM | 3,293 | 8,398 | 6.06 | 618 | 719 |
+| midland | LSSH | 5,456 | 8,303 | 6.06 | 614 | 716 |
+| midland | MS | 4,088 | 8,050 | 5.99 | 610 | 712 |
+| midland | WCA_1 | 5,138 | 8,331 | 6.02 | 623 | 725 |
+| midland | WCB_1 | 4,459 | 8,679 | 6.09 | 634 | 738 |
+| midland | WCB_2 | 1,972 | 8,690 | 6.08 | 629 | 730 |
+| midland | WCC | 977 | 9,344 | 6.26 | 636 | 737 |
+| midland | WCD | 5,180 | 10,238 | 6.45 | 654 | 755 |
 
-Steven's capex is D&C plus a flat $1.0 MM of facilities (confirmed with Steven, 2026-12-02, for the capex he
-used then; not re-confirmed for the capex model he brought in on 2026-12-05). On that basis both columns are like for like:
-D&C against his capex less $1.0 MM, DC&F against his capex. The two differ slightly only because the denominators differ.
-
-What his D&C follows, single-lateral wells: the share of its variation (R2) that one $/ft rate per bench explains, against a straight
-line in completed lateral and TVD. The slopes describe his numbers; they are not his inputs and nothing here is fitted to them.
-
-| Basin | Priced single-lateral sticks | R2, $/ft rate per bench | R2, lateral + TVD | $ per lateral ft | $ per ft of TVD |
-|---|---|---|---|---|---|
-| delaware | 33,020 | 0.49 | 0.89 | $467 | $238 |
-| midland | 21,782 | 0.60 | 0.96 | $367 | $496 |
-
+All medians.
 ## Benchmark against Novi Intelligence (comparison only)
 
 Novi ships its own cost per well (`curated.intel_locations.dc_cost`, `dcet_cost`): total D&C and D, C, equip + tie-in. No drilling vs
@@ -100,44 +80,42 @@ Novi's D&C read back as a straight line in lateral and TVD (a description of the
 The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is above the
 $1.00 MM flat facilities and grows with lateral.
 
-### All three on the BOX sticks
+### On the BOX sticks
 
 The Novi line above evaluated at each BOX inventory stick's completed lateral and TVD ("Novi-implied": a read-back of their numbers,
-not their figure for that location; it carries no proppant term). Same sticks as the Steven benchmark. D&C $/completed ft, medians; Steven's is his capex less his $1.0 MM of facilities.
-Column `novi_implied_dc_mm` in the CSV.
+not their figure for that location; it carries no proppant term). D&C $/completed ft, medians.
+Columns `novi_implied_dc_mm` (D&C) and `novi_implied_dcf_mm` (D, C, equip + tie-in) in the CSV.
 
-| Basin | BOX sticks | This model | Steven D&C | Novi-implied | Model vs Novi-implied (median per stick) | Steven D&C vs Novi-implied |
-|---|---|---|---|---|---|---|
-| delaware | 45,648 | 788 | 817 | 880 | -10.9% | -7.8% |
-| midland | 32,957 | 626 | 643 | 710 | -11.9% | -9.6% |
+| Basin | BOX sticks | This model | Novi-implied | Model vs Novi-implied (median per stick) |
+|---|---|---|---|---|
+| delaware | 45,648 | 788 | 880 | -10.9% |
+| midland | 32,957 | 626 | 710 | -11.9% |
 
-| Basin | Bench | BOX sticks | This model | Steven D&C | Novi-implied | Model vs Novi-implied | Steven D&C vs Novi-implied |
-|---|---|---|---|---|---|---|---|
-| delaware | AVA_0 | 476 | 813 | 796 | 877 | -7% | -9% |
-| delaware | AVA_1 | 1,057 | 745 | 780 | 843 | -12% | -7% |
-| delaware | AVA_2 | 1,134 | 753 | 791 | 850 | -11% | -7% |
-| delaware | BS1_S | 5,173 | 757 | 795 | 851 | -11% | -7% |
-| delaware | BS2_C | 2,657 | 768 | 814 | 865 | -11% | -6% |
-| delaware | BS2_S | 3,897 | 774 | 793 | 865 | -10% | -8% |
-| delaware | BS3_C | 6,664 | 781 | 808 | 875 | -11% | -8% |
-| delaware | BS3_S | 4,620 | 789 | 838 | 882 | -11% | -5% |
-| delaware | WCA_1 | 3,456 | 796 | 854 | 888 | -10% | -4% |
-| delaware | WCA_2 | 3,176 | 801 | 842 | 894 | -10% | -6% |
-| delaware | WCB_1 | 4,590 | 810 | 813 | 906 | -11% | -10% |
-| delaware | WCB_2 | 5,131 | 820 | 883 | 916 | -11% | -4% |
-| delaware | WCC | 2,647 | 787 | 840 | 884 | -11% | -5% |
-| delaware | WCXY | 970 | 804 | 862 | 901 | -11% | -4% |
-| midland | DEAN | 2,394 | 630 | 651 | 713 | -12% | -9% |
-| midland | JM | 3,293 | 618 | 621 | 703 | -12% | -12% |
-| midland | LSSH | 5,456 | 614 | 619 | 700 | -12% | -12% |
-| midland | MS | 4,088 | 610 | 601 | 697 | -12% | -14% |
-| midland | WCA_1 | 5,138 | 623 | 634 | 707 | -12% | -10% |
-| midland | WCB_1 | 4,459 | 634 | 650 | 718 | -12% | -9% |
-| midland | WCB_2 | 1,972 | 629 | 640 | 712 | -12% | -10% |
-| midland | WCC | 977 | 636 | 655 | 718 | -11% | -9% |
-| midland | WCD | 5,180 | 654 | 744 | 733 | -11% | +2% |
-
-Steven's column covers only the sticks he has priced.
+| Basin | Bench | BOX sticks | This model | Novi-implied | Model vs Novi-implied |
+|---|---|---|---|---|---|
+| delaware | AVA_0 | 476 | 813 | 877 | -7% |
+| delaware | AVA_1 | 1,057 | 745 | 843 | -12% |
+| delaware | AVA_2 | 1,134 | 753 | 850 | -11% |
+| delaware | BS1_S | 5,173 | 757 | 851 | -11% |
+| delaware | BS2_C | 2,657 | 768 | 865 | -11% |
+| delaware | BS2_S | 3,897 | 774 | 865 | -10% |
+| delaware | BS3_C | 6,664 | 781 | 875 | -11% |
+| delaware | BS3_S | 4,620 | 789 | 882 | -11% |
+| delaware | WCA_1 | 3,456 | 796 | 888 | -10% |
+| delaware | WCA_2 | 3,176 | 801 | 894 | -10% |
+| delaware | WCB_1 | 4,590 | 810 | 906 | -11% |
+| delaware | WCB_2 | 5,131 | 820 | 916 | -11% |
+| delaware | WCC | 2,647 | 787 | 884 | -11% |
+| delaware | WCXY | 970 | 804 | 901 | -11% |
+| midland | DEAN | 2,394 | 630 | 713 | -12% |
+| midland | JM | 3,293 | 618 | 703 | -12% |
+| midland | LSSH | 5,456 | 614 | 700 | -12% |
+| midland | MS | 4,088 | 610 | 697 | -12% |
+| midland | WCA_1 | 5,138 | 623 | 707 | -12% |
+| midland | WCB_1 | 4,459 | 634 | 718 | -12% |
+| midland | WCB_2 | 1,972 | 629 | 712 | -12% |
+| midland | WCC | 977 | 636 | 718 | -11% |
+| midland | WCD | 5,180 | 654 | 733 | -11% |
 
 ### On Novi's own sticks
 
@@ -237,12 +215,12 @@ AFE D&C against the Delaware equation at each AFE's own lateral and TVD (pooling
 - U-turns (15% of sticks; median turn arc 1,885 ft on 8,012 ft completed) are dashed on the maps.
   The $0.3 MM adder is a placeholder. Median U-turn D&C $/completed ft by adder:
 
-  | Basin | U-turn sticks | $0 (arc only) | $0.3 MM (used) | $1.0 MM | Steven D&C |
-  |---|---|---|---|---|---|
-  | delaware | 8,088 | 853 | 891 | 979 | 915 |
-  | midland | 3,566 | 692 | 730 | 817 | 732 |
+  | Basin | U-turn sticks | $0 (arc only) | $0.3 MM (used) | $1.0 MM |
+  |---|---|---|---|---|
+  | delaware | 8,088 | 853 | 891 | 979 |
+  | midland | 3,566 | 692 | 730 | 817 |
 
-  Steven's median U-turn capex $/ft is 1.09-1.20 x his single-well figure, depending on the bench (medians, not matched on lateral or TVD). The one public increment found is $0.16 MM (DJ Basin).
+  The one public increment found is $0.16 MM (DJ Basin).
 - 43% of sticks carry at least one flag (U-turn, or lateral / TVD outside the AFE range (5 % tolerance) 9,500-16,170 ft and 7,676-13,766 ft).
 - Operator figures differ in what they include (D&C, DC&E, undefined "well cost") and in the denominator (lateral vs completed lateral).
 - Several AFE reads came from scanned PDFs; rows with a doubtful read are in the input table but out of the fit (`use_d` / `use_c` = 0).
@@ -275,8 +253,9 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
 
 ## Files
 
+Written beside this report by a run; git-ignored.
+
 - `sticks_capex.csv`: one row per inventory stick.
-- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher. Everything on the map is DC&F: pick this
-  model, Steven or Novi-implied (benchmark only; their D&C line plus the same flat facilities), as total $MM or $ per completed ft, or
-  the model's difference from Steven or from Novi-implied in % (sticks Steven has not priced are dark grey). One scale per unit,
-  shared by the three sources and both basins. Plus this report. No external library or tiles: it opens anywhere.
+- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher, plus the report. Everything on the map is DC&F,
+  each source with its own facilities, as total $MM or $ per completed ft, or as a % difference between sources. One scale per unit,
+  shared by the sources and both basins. No external library or tiles: it opens anywhere.

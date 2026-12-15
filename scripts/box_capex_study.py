@@ -22,6 +22,10 @@ median TVD of nearby same-bench wells), the DRILLING fixed cost and TVD slope ar
 term and all of completion stay on the public basis. Without the file (or with --public-only) the script is the public-data
 first pass. The internal costs stay OUT of git (Michael 2026-12-02): that input, report_internal.md, the per-stick CSV and the
 page are git-ignored; only the public-data report.md is committed.
+
+Steven's capex is read as he splits it (drilling, completion, facilities per location: box_econ.box_pud_econ_full); nothing is backed out.
+His numbers stay local: the repo is public, so report.md never carries them. The same run writes the full comparison (model vs Steven,
+Novi vs Steven) to the git-ignored report_steven.md, or report_internal.md when drilling is calibrated on internal costs.
 """
 
 from __future__ import annotations
@@ -39,8 +43,7 @@ import pandas as pd
 
 from etl.db import get_connection
 
-FACILITIES_USD = 1_000_000.0        # flat, per well: Steven's figure (confirmed with Steven, 2026-12-02)
-STEVEN_FACILITIES_USD = 1_000_000.0 # what Steven's capex_mm includes on top of D&C (confirmed 2026-12-02); backed out for D&C comparisons
+FACILITIES_USD = 1_000_000.0        # flat, per well, for THIS MODEL only (Michael 2026-12-01)
 UTURN_ADDER_USD = 300_000.0         # placeholder per U-turn well, on drilling, both basins, not scaled by k_basin (Michael 2026-12-01)
 INTERNAL_LATERAL_FT = 10_000.0      # the lateral the internal drilling costs are quoted for ("2-mile")
 FIXED_AT_10K = 3.0e6                # fixed D&C $ at 10,000 ft TVD; public sensitivities imply $1.3-3.9 MM
@@ -48,12 +51,14 @@ FIXED_RANGE = (1.3e6, 3.9e6)
 REF_LATERAL = {"delaware": 10_900.0, "midland": 12_000.0}   # the lateral the public $/ft figures refer to (EIA 2025 Permian mean; FANG / HighPeak)
 VIRIDIS = ("#440154", "#46327e", "#365c8d", "#277f8e", "#1fa187", "#4ac16d", "#a0da39", "#fde725")
 # The map shows DC&F only (Michael 2026-12-02): pick whose number, then total or per completed ft. One fixed scale per unit,
-# shared by the three sources and both basins. Steven's capex already is DC&F; Novi-implied D&C gets the same flat facilities.
+# shared by the three sources and both basins. Each source carries its own facilities: the model its flat figure, Steven his split, Novi its equip + tie-in.
 MAP_SOURCES = {"model": "This model", "steven": "Steven", "novi": "Novi-implied (benchmark)",
                "vs_steven": "This model vs Steven (%)", "vs_novi": "This model vs Novi-implied (%)"}
 MAP_BINS = {"mm": (6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5), "ft": (600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 950.0),
             "pct": (-15.0, -10.0, -5.0, -2.5, 2.5, 5.0, 10.0, 15.0)}
 DIVERGING = ("#2166ac", "#4393c3", "#92c5de", "#c6dbef", "#9e9e9e", "#fcbba1", "#f4a582", "#d6604d", "#b2182b")  # blue = model below the other
+
+STEVEN_COLS = ("steven_capex_mm", "steven_drill_mm", "steven_compl_mm", "steven_fac_mm")
 
 _STICKS_SQL = """
 SELECT s.location_id, s.basin, s.formation_blueox, s.well_name, s.well_type, s.pad_id,
@@ -66,8 +71,8 @@ JOIN curated.box_location_status st ON st.location_id = s.location_id
 WHERE st.counts_as_inventory
 """
 _STEVEN_SQL = """
-SELECT e.location_id, e.capex_mm
-FROM box_econ.box_pud_econ e JOIN box.forecast_run r USING (run_id)
+SELECT e.location_id, e.capex_mm, e.drill_capex_mm, e.completion_capex_mm, e.facility_capex_mm
+FROM box_econ.box_pud_econ_full e JOIN box.forecast_run r USING (run_id)
 WHERE r.is_record AND e.deck_id = 'wti70_hh3' AND e.capex_mm IS NOT NULL
 """
 _NOVI_SQL = """
@@ -131,6 +136,26 @@ def calibrate_drilling(p: dict, internal: pd.DataFrame) -> tuple[dict, dict]:
                  "rmse": float(np.sqrt((res ** 2).mean())), "r2": float(1 - (res ** 2).sum() / ((g.drill_usd - g.drill_usd.mean()) ** 2).sum()),
                  "worst": float((res / g.drill_usd).abs().max())}
     return terms, ev
+
+
+def check_split(sv: pd.DataFrame) -> None:
+    """Steven's three pieces must be there and add up to his capex on every priced location; otherwise no comparison is written."""
+    gap = (sv.steven_drill_mm + sv.steven_compl_mm + sv.steven_fac_mm - sv.steven_capex_mm).abs()
+    bad = int((~(gap <= 0.001)).sum())      # NaN (a missing piece) counts as bad
+    if bad or sv.empty:
+        raise SystemExit(f"Steven's capex split is incomplete: {bad:,} of {len(sv):,} priced locations do not sum to capex_mm")
+
+
+def novi_vs_steven(d: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    """Medians over the priced sticks, $MM per well; *_gap = median of the per-stick Novi / Steven - 1 (facilities: the difference, $MM)."""
+    x = d[d.steven_capex_mm.notna()].assign(
+        novi_fac_mm=lambda q: q.novi_implied_dcf_mm - q.novi_implied_dc_mm,
+        dc_gap=lambda q: q.novi_implied_dc_mm / q.steven_dc_mm - 1, fac_gap=lambda q: q.novi_fac_mm - q.steven_fac_mm,
+        all_gap=lambda q: q.novi_implied_dcf_mm / q.steven_capex_mm - 1)
+    cols = ["steven_dc_mm", "novi_implied_dc_mm", "dc_gap", "steven_fac_mm", "novi_fac_mm", "fac_gap", "steven_capex_mm", "novi_implied_dcf_mm", "all_gap"]
+    out = x.groupby(keys)[cols].median()
+    out.insert(0, "n", x.groupby(keys).size())
+    return out.reset_index()
 
 
 def _fixed_sensitivity(pub_level: float, tvd: float, lat_ref: float, d1: float) -> pd.DataFrame:
@@ -258,7 +283,7 @@ td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){{text-align:left}}
 <div class="panel" id=info><div class=m id=cnt></div>
 <div class=m>{'Drilling on internal costs, the rest public data' if 'Drilling calibrated on' in report_md else 'Public data only'}, 2026 cost level. An assumption for review, not a cost of record. Built {built}.
 Drag to pan, scroll to zoom, click a stick for its numbers.</div>
-<div style="margin-top:6px"><b>DC&amp;F</b> (D&amp;C + $1.0 MM facilities)</div><div id=pick></div>
+<div style="margin-top:6px"><b>DC&amp;F</b> (each source with its own facilities)</div><div id=pick></div>
 <div class=seg id=unit style="margin-top:6px"><button data-u=mm aria-pressed=false>Total $MM</button><button data-u=ft aria-pressed=true>$ per completed ft</button></div></div>
 <div class="panel" id=bench></div><div class="panel" id=leg></div><div id=scale><span></span></div><div class="panel" id=pop></div>
 <div id=report><article>{_md_to_html(report_md)}</article></div></main>
@@ -323,7 +348,7 @@ function legend(){{const k=kind(),b=D.bins[k],c=isPct()?D.div:D.seq;
   c.forEach((x,i)=>{{const t=i==0?'< '+b[0]:i==b.length?'\\u2265 '+b[i-1]:b[i-1]+' \\u2013 '+b[i];h+='<div><span style="background:'+x+'"></span>'+t+'</div>';}});
   if(src.includes('steven'))h+='<div><span style="background:#555"></span>not priced by Steven</div>';
   if(isPct())h+='<div class=m>blue = model below '+(src==='vs_steven'?'Steven':'Novi-implied')+'</div>';
-  if(src.includes('novi'))h+='<div class=m>Novi-implied = a straight-line read-back of their D&amp;C, plus the same $1.0 MM facilities. Comparison only.</div>';
+  if(src.includes('novi'))h+='<div class=m>Novi-implied = a straight-line read-back of their D, C, equip + tie-in cost. Comparison only.</div>';
   $('leg').innerHTML=h+'<div class=m>U-shaped stick = U-turn (placeholder adder)</div>';}}
 $('basins').innerHTML=Object.keys(D.basins).map(b=>`<button data-b=${{b}}>${{b[0].toUpperCase()+b.slice(1)}}</button>`).join('');
 document.querySelectorAll('#basins button').forEach(e=>e.onclick=()=>show(e.dataset.b));
@@ -351,10 +376,13 @@ def main(argv: list[str] | None = None) -> int:
         d = pd.DataFrame(cur.fetchall(), columns=["location_id", "basin", "formation_blueox", "well_name", "well_type", "pad_id",
                                                   "completed_lateral_ft", "drilled_lateral_ft", "target_tvd_ft", "status", "geo", "turn_geo"])
         cur.execute(_STEVEN_SQL)
-        sv = pd.DataFrame(cur.fetchall(), columns=["location_id", "steven_capex_mm"])
+        sv = pd.DataFrame(cur.fetchall(), columns=["location_id", *STEVEN_COLS])
         cur.execute(_NOVI_SQL)
         nv = pd.DataFrame(cur.fetchall(), columns=["basin", "bench", "tvd", "ll_ft", "dc_cost", "dcet_cost"])
         conn.rollback()
+    for c in STEVEN_COLS:
+        sv[c] = pd.to_numeric(sv[c])
+    check_split(sv)
     for c in ("completed_lateral_ft", "drilled_lateral_ft", "target_tvd_ft"):
         d[c] = pd.to_numeric(d[c])
     tvd_ref = d.groupby("basin").target_tvd_ft.median().to_dict()
@@ -385,35 +413,30 @@ def main(argv: list[str] | None = None) -> int:
         flag["TVD outside the internal drilling-cost range"] = ~d.target_tvd_ft.between(lo, hi)
     d["basis_flags"] = [" | ".join(c for c, v in zip(flag.columns, row, strict=True) if v) for row in flag.to_numpy()]
     d = d.merge(sv, on="location_id", how="left")
-    d["steven_ft"] = d.steven_capex_mm * 1e6 / d.completed_lateral_ft
-    d["steven_dc_mm"] = d.steven_capex_mm - STEVEN_FACILITIES_USD / 1e6   # Steven's D&C: his capex less his flat facilities
-    d["steven_dc_ft"] = d.steven_dc_mm * 1e6 / d.completed_lateral_ft
-    d["dc_vs_steven"] = (d.dc_mm / d.steven_dc_mm - 1.0) * 100.0         # %, NaN where Steven has not priced the stick
-    d["dcf_vs_steven"] = (d.dcf_mm / d.steven_capex_mm - 1.0) * 100.0
+    d["steven_dc_mm"] = d.steven_drill_mm + d.steven_compl_mm      # NaN where Steven has not priced the stick
     # Novi-implied D&C on BOX sticks (BENCHMARK ONLY): Novi's planned-stick D&C read back as a line in lateral + TVD per basin,
     # evaluated at each BOX stick's completed lateral and TVD. A comparison column; the equation above never sees it.
     for c in ("tvd", "ll_ft", "dc_cost", "dcet_cost"):
         nv[c] = pd.to_numeric(nv[c], errors="coerce")
-    novi_line = {}
+    nl = {}
     for b, g in nv.groupby("basin"):
-        co_n, *_ = np.linalg.lstsq(np.column_stack([np.ones(len(g)), g.ll_ft.to_numpy(), g.tvd.to_numpy()]), g.dc_cost.to_numpy(), rcond=None)
-        novi_line[b] = co_n
-    nl = np.array([novi_line[b] for b in d.basin])
-    d["novi_implied_dc_mm"] = (nl[:, 0] + nl[:, 1] * d.completed_lateral_ft.to_numpy() + nl[:, 2] * d.target_tvd_ft.to_numpy()) / 1e6
+        for c in ("dc_cost", "dcet_cost"):
+            h = g[g[c].notna()]
+            nl[b, c], *_ = np.linalg.lstsq(np.column_stack([np.ones(len(h)), h.ll_ft.to_numpy(), h.tvd.to_numpy()]), h[c].to_numpy(), rcond=None)
+    for c, out in (("dc_cost", "novi_implied_dc_mm"), ("dcet_cost", "novi_implied_dcf_mm")):     # D&C; D, C, equip + tie-in
+        k_ = np.array([nl[b, c] for b in d.basin])
+        d[out] = (k_[:, 0] + k_[:, 1] * d.completed_lateral_ft.to_numpy() + k_[:, 2] * d.target_tvd_ft.to_numpy()) / 1e6
     d["novi_implied_ft"] = d.novi_implied_dc_mm * 1e6 / d.completed_lateral_ft
-    d["dc_vs_novi"] = (d.dc_mm / d.novi_implied_dc_mm - 1.0) * 100.0
-    d["novi_implied_dcf_mm"] = d.novi_implied_dc_mm + FACILITIES_USD / 1e6   # the same flat facilities as the model, for the DC&F map
-    three = d.groupby(["basin", "formation_blueox"]).agg(n=("location_id", "size"), model=("dc_ft", "median"), steven=("steven_dc_ft", "median"),
-                                                         novi=("novi_implied_ft", "median")).reset_index()
-    three_tbl = "\n".join(f"| {r.basin} | {r.formation_blueox} | {r.n:,} | {r.model:,.0f} | " + (f"{r.steven:,.0f}" if pd.notna(r.steven) else "n/a")
-                          + f" | {r.novi:,.0f} | {r.model / r.novi - 1:+.0%} | " + (f"{r.steven / r.novi - 1:+.0%}" if pd.notna(r.steven) else "n/a") + " |" for r in three.itertuples())
-    three_basin = "\n".join(f"| {b} | {len(g):,} | {g.dc_ft.median():,.0f} | {g.steven_dc_ft.median():,.0f} | {g.novi_implied_ft.median():,.0f} | "
-                            f"{(g.dc_mm / g.novi_implied_dc_mm - 1).median():+.1%} | {(g.steven_dc_mm / g.novi_implied_dc_mm - 1).median():+.1%} |" for b, g in d.groupby("basin"))
+    two = d.groupby(["basin", "formation_blueox"]).agg(n=("location_id", "size"), model=("dc_ft", "median"), novi=("novi_implied_ft", "median")).reset_index()
+    two_tbl = "\n".join(f"| {r.basin} | {r.formation_blueox} | {r.n:,} | {r.model:,.0f} | {r.novi:,.0f} | {r.model / r.novi - 1:+.0%} |" for r in two.itertuples())
+    two_basin = "\n".join(f"| {b} | {len(g):,} | {g.dc_ft.median():,.0f} | {g.novi_implied_ft.median():,.0f} | {(g.dc_mm / g.novi_implied_dc_mm - 1).median():+.1%} |"
+                          for b, g in d.groupby("basin"))
 
     a.out.mkdir(parents=True, exist_ok=True)
     cols = ["location_id", "basin", "formation_blueox", "well_name", "well_type", "pad_id", "status", "completed_lateral_ft", "drilled_lateral_ft",
-            "target_tvd_ft", "drill_mm", "compl_mm", "dc_mm", "dcf_mm", "dc_ft", "dcf_ft", "dc_public_mm", "steven_capex_mm", "steven_dc_mm", "novi_implied_dc_mm", "basis_flags"]
-    d[cols].round({"drill_mm": 3, "compl_mm": 3, "dc_mm": 3, "dcf_mm": 3, "dc_ft": 1, "dcf_ft": 1, "dc_public_mm": 3, "steven_capex_mm": 3, "steven_dc_mm": 3, "novi_implied_dc_mm": 3}).to_csv(a.out / "sticks_capex.csv", index=False)
+            "target_tvd_ft", "drill_mm", "compl_mm", "dc_mm", "dcf_mm", "dc_ft", "dcf_ft", "dc_public_mm", *STEVEN_COLS, "steven_dc_mm",
+            "novi_implied_dc_mm", "novi_implied_dcf_mm", "basis_flags"]
+    d[cols].round({c: 1 if c in ("dc_ft", "dcf_ft") else 3 for c in cols if c.endswith("_mm") or c in ("dc_ft", "dcf_ft")}).to_csv(a.out / "sticks_capex.csv", index=False)
     built = dt.datetime.now(tz=dt.UTC).astimezone().isoformat(timespec="minutes")
 
     # ---- report tables
@@ -421,21 +444,12 @@ def main(argv: list[str] | None = None) -> int:
         return float(s.quantile(x))
     by_bench = d.groupby(["basin", "formation_blueox"]).agg(
         sticks=("location_id", "size"), tvd_med=("target_tvd_ft", "median"), lat_med=("completed_lateral_ft", "median"),
-        dc_mm=("dc_mm", "median"), dc_ft=("dc_ft", "median"), dcf_ft=("dcf_ft", "median"),
-        steven_ft=("steven_ft", "median"), steven_dc_ft=("steven_dc_ft", "median"), priced=("steven_capex_mm", "count")).reset_index()
-    by_bench["dc_vs_steven"] = by_bench.dc_ft / by_bench.steven_dc_ft - 1.0
-    by_bench["dcf_vs_steven"] = by_bench.dcf_ft / by_bench.steven_ft - 1.0
-    priced = d[d.steven_capex_mm.notna()]
-    bench_tbl = "\n".join(
-        f"| {r.basin} | {r.formation_blueox} | {r.sticks:,} | {r.tvd_med:,.0f} | {r.dc_mm:.2f} | {r.dc_ft:,.0f} | {r.dcf_ft:,.0f} | "
-        + (f"{r.steven_dc_ft:,.0f} | {r.dc_vs_steven:+.0%} | {r.steven_ft:,.0f} | {r.dcf_vs_steven:+.0%} |" if r.priced else "n/a | n/a | n/a | n/a |")
-        for r in by_bench.itertuples())
+        dc_mm=("dc_mm", "median"), dc_ft=("dc_ft", "median"), dcf_ft=("dcf_ft", "median")).reset_index()
+    bench_tbl = "\n".join(f"| {r.basin} | {r.formation_blueox} | {r.sticks:,} | {r.tvd_med:,.0f} | {r.dc_mm:.2f} | {r.dc_ft:,.0f} | {r.dcf_ft:,.0f} |"
+                          for r in by_bench.itertuples())
     basin_tbl = "\n".join(
         f"| {b} | {len(g):,} | {q(g.dc_mm, .1):.2f} / {q(g.dc_mm, .5):.2f} / {q(g.dc_mm, .9):.2f} | {q(g.dc_ft, .1):,.0f} / {q(g.dc_ft, .5):,.0f} / {q(g.dc_ft, .9):,.0f} | "
         f"{q(g.dcf_ft, .1):,.0f} / {q(g.dcf_ft, .5):,.0f} / {q(g.dcf_ft, .9):,.0f} | {(g.basis_flags != '').mean():.0%} |" for b, g in d.groupby("basin"))
-    sv_tbl = "\n".join(
-        f"| {b} | {len(g):,} | {g.steven_dc_ft.median():,.0f} | {g.dc_ft.median():,.0f} | {(g.dc_mm / g.steven_dc_mm - 1).median():+.1%} | "
-        f"{(g.dcf_mm / g.steven_capex_mm - 1).median():+.1%} | {np.corrcoef(g.dc_mm, g.steven_capex_mm)[0, 1]:.2f} |" for b, g in priced.groupby("basin"))
     # ---- Novi benchmark: our equation evaluated at Novi's own lateral and TVD, against Novi's own D&C
     for c in ("tvd", "ll_ft", "dc_cost", "dcet_cost"):
         nv[c] = pd.to_numeric(nv[c], errors="coerce")
@@ -461,9 +475,11 @@ def main(argv: list[str] | None = None) -> int:
     ut_rows = []
     for b, g in ut.groupby("basin"):
         base = g.dc_mm * 1e6 - UTURN_ADDER_USD
-        ut_rows.append(f"  | {b} | {len(g):,} | " + " | ".join(f"{((base + x) / g.completed_lateral_ft).median():,.0f}" for x in (0.0, UTURN_ADDER_USD, 1.0e6)) + f" | {g.steven_dc_ft.median():,.0f} |")
-    ut_tbl = "  | Basin | U-turn sticks | $0 (arc only) | $" + f"{UTURN_ADDER_USD / 1e6:.1f}" + " MM (used) | $1.0 MM | Steven D&C |\n  |---|---|---|---|---|---|\n" + "\n".join(ut_rows)
-    # How Steven's D&C behaves, measured on his numbers rather than stated: his method changed with the December 2026 capex.
+        ut_rows.append(f"  | {b} | {len(g):,} | " + " | ".join(f"{((base + x) / g.completed_lateral_ft).median():,.0f}" for x in (0.0, UTURN_ADDER_USD, 1.0e6)) + " |")
+    ut_tbl = "  | Basin | U-turn sticks | $0 (arc only) | $" + f"{UTURN_ADDER_USD / 1e6:.1f}" + " MM (used) | $1.0 MM |\n  |---|---|---|---|---|\n" + "\n".join(ut_rows)
+    # ---- everything on Steven's numbers (local report only)
+    priced = d[d.steven_capex_mm.notna()]
+    # How his D&C behaves, measured on his numbers rather than stated: his method changed with the December 2026 capex.
     shape_rows = []
     for b, g in priced[priced.well_type == "single"].groupby("basin"):
         y = g.steven_dc_mm.to_numpy() * 1e6
@@ -474,8 +490,73 @@ def main(argv: list[str] | None = None) -> int:
             r2s.append(1 - (y - X @ k_).var() / y.var())
         shape_rows.append(f"| {b} | {len(g):,} | {r2s[0]:.2f} | {r2s[1]:.2f} | ${k_[1]:,.0f} | ${k_[2]:,.0f} |")
     shape_tbl = "\n".join(shape_rows)
-    ut_ratio = priced.groupby(["basin", "formation_blueox", "well_type"]).steven_ft.median().unstack()
+    ut_ratio = priced.assign(sv_ft=priced.steven_capex_mm * 1e6 / priced.completed_lateral_ft).groupby(["basin", "formation_blueox", "well_type"]).sv_ft.median().unstack()
     ut_ratio = (ut_ratio["uturn"] / ut_ratio["single"]).dropna()
+    ut_ratio_md = f"{ut_ratio.min():.2f}-{ut_ratio.max():.2f}"
+    # The state line in the Delaware is 32.0 N (a hair north of it on this datum); the Midland inventory is all Texas.
+    legs = [json.loads(s)["coordinates"] for s in priced.geo]
+    lat = np.array([np.mean([pt[1] for leg in (c if isinstance(c[0][0], list) else [c]) for pt in leg]) for c in legs])
+    fac_rows = []
+    for (b, stt), g in priced.assign(state=np.where((priced.basin == "delaware") & (lat > 32.0003), "New Mexico", "Texas")).groupby(["basin", "state"]):
+        fac_rows.append(f"| {b} | {stt} | {len(g):,} | {q(g.steven_fac_mm, .1):.2f} / {q(g.steven_fac_mm, .5):.2f} / {q(g.steven_fac_mm, .9):.2f} | {g.steven_fac_mm.round(3).nunique()} |")
+    fac_sv_tbl = "\n".join(fac_rows)
+    parts_tbl = "\n".join(
+        f"| {b} | {len(g):,} | " + " | ".join(f"{g[s].median():.2f} | {g[m].median():.2f} | {(g[m] / g[s] - 1).median():+.1%}" for s, m in
+                                              (("steven_drill_mm", "drill_mm"), ("steven_compl_mm", "compl_mm"), ("steven_dc_mm", "dc_mm"), ("steven_capex_mm", "dcf_mm"))) + " |"
+        for b, g in priced.groupby("basin"))
+
+    def nvs(keys: list[str]) -> str:
+        return "\n".join("| " + " | ".join(str(getattr(r, k_)) for k_ in keys) + f" | {r.n:,} | {r.steven_dc_mm:.2f} | {r.novi_implied_dc_mm:.2f} | {r.dc_gap:+.1%} | "
+                         f"{r.steven_fac_mm:.2f} | {r.novi_fac_mm:.2f} | {r.fac_gap:+.2f} | {r.steven_capex_mm:.2f} | {r.novi_implied_dcf_mm:.2f} | {r.all_gap:+.1%} |"
+                         for r in novi_vs_steven(d, keys).itertuples())
+    model_bench = "\n".join(
+        f"| {b} | {bn} | {len(g):,} | {(g.steven_dc_mm * 1e6 / g.completed_lateral_ft).median():,.0f} | {g.dc_ft.median():,.0f} | {(g.dc_mm / g.steven_dc_mm - 1).median():+.1%} |"
+        for (b, bn), g in priced.groupby(["basin", "formation_blueox"]))
+    nvs_head = "Priced sticks | Steven D&C | Novi D&C | Novi vs Steven | Steven facilities | Novi equip + tie-in | Difference $MM | Steven total | Novi total | Novi vs Steven |"
+    steven_md = f"""
+## Novi vs Steven (LOCAL ONLY: Steven's numbers, never committed)
+
+$MM per well, medians over the sticks Steven has priced, default deck. Steven = his own split (drilling, completion, facilities); the
+pieces sum to his `capex_mm` on every priced stick. Novi = a straight line in lateral and TVD read back from Novi's own planned wells,
+one for D&C and one for D, C, equip + tie-in, evaluated at each stick. Comparison only. The gaps are medians of the per-stick gap, so
+they do not equal the ratio of the medians beside them, and medians do not add across. Whether Novi's equip + tie-in covers the same
+scope as Steven's facilities is not confirmed.
+
+| Basin | {nvs_head}
+|---|---|---|---|---|---|---|---|---|---|---|
+{nvs(["basin"])}
+
+| Basin | Bench | {nvs_head}
+|---|---|---|---|---|---|---|---|---|---|---|---|
+{nvs(["basin", "formation_blueox"])}
+
+## Steven's facilities
+
+| Basin | State | Priced sticks | $MM per well, P10 / P50 / P90 (P10 low) | Distinct values |
+|---|---|---|---|---|
+{fac_sv_tbl}
+
+## This model vs Steven
+
+$MM per well, medians over the priced sticks. The model's facilities are its own flat ${FACILITIES_USD / 1e6:.2f} MM, so the total also carries that difference.
+
+| Basin | Priced sticks | Steven drilling | Model | Gap | Steven completion | Model | Gap | Steven D&C | Model | Gap | Steven total | Model | Gap |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+{parts_tbl}
+
+| Basin | Bench | Priced sticks | Steven D&C $/ft | Model D&C $/ft | Gap (median per stick) |
+|---|---|---|---|---|---|
+{model_bench}
+
+What his D&C follows, single-lateral wells: the share of its variation (R2) that one $/ft rate per bench explains, against a straight
+line in completed lateral and TVD. The slopes describe his numbers; they are not his inputs and nothing here is fitted to them.
+
+| Basin | Priced single-lateral sticks | R2, $/ft rate per bench | R2, lateral + TVD | $ per lateral ft | $ per ft of TVD |
+|---|---|---|---|---|---|
+{shape_tbl}
+
+His median U-turn capex $/ft is {ut_ratio_md} x his single-well figure, depending on the bench (not matched on lateral or TVD).
+"""
     chk = afe[afe.use_c == 1].copy()
     cd, cc_ = cost(p, "delaware", chk.tvd_ft.to_numpy(), chk.lateral_ft.to_numpy(), chk.lateral_ft.to_numpy())
     chk["ratio"] = (chk.drilling_usd + chk.completion_usd) / (cd + cc_)
@@ -525,7 +606,7 @@ surveys and permit-round depths left out). One straight line per basin is fitted
 
 - The rows hold one lateral length, so the cost per ft of drilled lateral is still the public one, and all of completion is unchanged.
 - The cost model is steps (one cost across the Bone Spring in an area, a jump at the Wolfcamp, a casing change); the line smooths them.
-- Because drilling now sits on the same cost basis as Steven's capex, the Steven benchmark below no longer checks the drilling level
+- Because drilling now sits on the same cost basis as Steven's capex, the Steven comparison below no longer checks the drilling level
   independently. What it shows is the effect of depth, which his area + formation costs do not carry, plus the completion difference.
 - Barnett and Mississippian rows are out of the fit (a different well design, and no BOX bench).
 
@@ -548,7 +629,7 @@ This is a cost ASSUMPTION for review. {"Drilling is calibrated on the internal d
 | Drilling, per ft of drilled lateral | ${eq['delaware'][2]:,.0f}/ft | ${eq['midland'][2]:,.0f}/ft | level from operator $/ft; D share from AFEs |
 | Completion, per ft of completed lateral | ${p['c1']:,.0f}/ft | ${k * p['c1']:,.0f}/ft | level from operator $/ft; C share from AFEs |
 | Drilling, U-turn adder per well | ${UTURN_ADDER_USD / 1e6:.2f} MM | ${UTURN_ADDER_USD / 1e6:.2f} MM | PLACEHOLDER (your call, 2026-12-01); no U-turn cost data |
-| Facilities | ${FACILITIES_USD / 1e6:.2f} MM flat | ${FACILITIES_USD / 1e6:.2f} MM flat | Steven's flat figure (confirmed with him 2026-12-02) |
+| Facilities | ${FACILITIES_USD / 1e6:.2f} MM flat | ${FACILITIES_USD / 1e6:.2f} MM flat | flat assumption (your call, 2026-12-01) |
 
 `D = fixed + a x TVD + b x drilled lateral`; `C = c x completed lateral`; `D&C = D + C`; `DC&F = D&C + {FACILITIES_USD / 1e6:.2f}`.
 {"The two per-ft-of-lateral terms in the Midland column are the Delaware ones" if cal else "The Midland column is the Delaware column"} times {k:.3f} (one basin factor{"" if cal else " on all of D&C"}); the U-turn adder is not scaled.
@@ -567,29 +648,12 @@ P10 / P50 / P90 here are the 10th / 50th / 90th percentile (P10 low), not SPE.
 |---|---|---|---|---|---|
 {basin_tbl}
 
-| Basin | Bench | Sticks | Median TVD ft | Median D&C $MM | D&C $/ft | DC&F $/ft | Steven D&C $/ft | D&C vs Steven D&C | Steven capex $/ft | DC&F vs Steven capex |
-|---|---|---|---|---|---|---|---|---|---|---|
+| Basin | Bench | Sticks | Median TVD ft | Median D&C $MM | D&C $/ft | DC&F $/ft |
+|---|---|---|---|---|---|---|
 {bench_tbl}
 
-All medians, over the sticks Steven has priced. Steven capex = his `capex_mm` on the default deck; Steven D&C = that less his flat $1.0 MM of facilities.
-
-## Benchmark against Steven's capex
-
-| Basin | Priced sticks | Steven D&C median $/ft | This model D&C median $/ft | D&C vs Steven D&C (median per stick) | DC&F vs Steven capex | Correlation of $MM |
-|---|---|---|---|---|---|---|
-{sv_tbl}
-
-Steven's capex is D&C plus a flat $1.0 MM of facilities (confirmed with Steven, 2026-12-02, for the capex he
-used then; not re-confirmed for the capex model he brought in on 2026-12-05). On that basis both columns are like for like:
-D&C against his capex less $1.0 MM, DC&F against his capex. The two differ slightly only because the denominators differ.
-
-What his D&C follows, single-lateral wells: the share of its variation (R2) that one $/ft rate per bench explains, against a straight
-line in completed lateral and TVD. The slopes describe his numbers; they are not his inputs and nothing here is fitted to them.
-
-| Basin | Priced single-lateral sticks | R2, $/ft rate per bench | R2, lateral + TVD | $ per lateral ft | $ per ft of TVD |
-|---|---|---|---|---|---|
-{shape_tbl}
-
+All medians.
+@@STEVEN@@
 ## Benchmark against Novi Intelligence (comparison only)
 
 Novi ships its own cost per well (`curated.intel_locations.dc_cost`, `dcet_cost`): total D&C and D, C, equip + tie-in. No drilling vs
@@ -609,21 +673,19 @@ Novi's D&C read back as a straight line in lateral and TVD (a description of the
 The shape agrees (same TVD slope in the Delaware, similar fixed cost); Novi's level is higher. Novi's equip + tie-in is above the
 ${FACILITIES_USD / 1e6:.2f} MM flat facilities and grows with lateral.
 
-### All three on the BOX sticks
+### On the BOX sticks
 
 The Novi line above evaluated at each BOX inventory stick's completed lateral and TVD ("Novi-implied": a read-back of their numbers,
-not their figure for that location; it carries no proppant term). Same sticks as the Steven benchmark. D&C $/completed ft, medians; Steven's is his capex less his $1.0 MM of facilities.
-Column `novi_implied_dc_mm` in the CSV.
+not their figure for that location; it carries no proppant term). D&C $/completed ft, medians.
+Columns `novi_implied_dc_mm` (D&C) and `novi_implied_dcf_mm` (D, C, equip + tie-in) in the CSV.
 
-| Basin | BOX sticks | This model | Steven D&C | Novi-implied | Model vs Novi-implied (median per stick) | Steven D&C vs Novi-implied |
-|---|---|---|---|---|---|---|
-{three_basin}
+| Basin | BOX sticks | This model | Novi-implied | Model vs Novi-implied (median per stick) |
+|---|---|---|---|---|
+{two_basin}
 
-| Basin | Bench | BOX sticks | This model | Steven D&C | Novi-implied | Model vs Novi-implied | Steven D&C vs Novi-implied |
-|---|---|---|---|---|---|---|---|
-{three_tbl}
-
-Steven's column covers only the sticks he has priced.
+| Basin | Bench | BOX sticks | This model | Novi-implied | Model vs Novi-implied |
+|---|---|---|---|---|---|
+{two_tbl}
 
 ### On Novi's own sticks
 
@@ -685,7 +747,7 @@ AFE D&C against the Delaware equation at each AFE's own lateral and TVD (pooling
 
 {ut_tbl}
 
-  Steven's median U-turn capex $/ft is {ut_ratio.min():.2f}-{ut_ratio.max():.2f} x his single-well figure, depending on the bench (medians, not matched on lateral or TVD). The one public increment found is $0.16 MM (DJ Basin).
+  The one public increment found is $0.16 MM (DJ Basin).
 - {(d.basis_flags != '').mean():.0%} of sticks carry at least one flag (U-turn, or lateral / TVD outside the AFE range (5 % tolerance) {lat_lo:,.0f}-{lat_hi:,.0f} ft and {tvd_lo:,.0f}-{tvd_hi:,.0f} ft).
 - Operator figures differ in what they include (D&C, DC&E, undefined "well cost") and in the denominator (lateral vs completed lateral).
 - Several AFE reads came from scanned PDFs; rows with a doubtful read are in the input table but out of the fit (`use_d` / `use_c` = 0).
@@ -701,18 +763,26 @@ packets are at `https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafe/cf/...` 
 
 ## Files
 
+Written beside this report by a run; git-ignored.
+
 - `sticks_capex.csv`: one row per inventory stick.
-- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher. Everything on the map is DC&F: pick this
-  model, Steven or Novi-implied (benchmark only; their D&C line plus the same flat facilities), as total $MM or $ per completed ft, or
-  the model's difference from Steven or from Novi-implied in % (sticks Steven has not priced are dark grey). One scale per unit,
-  shared by the three sources and both basins. Plus this report. No external library or tiles: it opens anywhere.
+- `box_capex_first_pass.html`: one page to send. Map of the sticks with a basin switcher, plus the report. Everything on the map is DC&F,
+  each source with its own facilities, as total $MM or $ per completed ft, or as a % difference between sources. One scale per unit,
+  shared by the sources and both basins. No external library or tiles: it opens anywhere.
 """
-    # The calibrated report repeats the internal cost rows, so it goes to a git-ignored file; report.md stays the public-data one.
-    (a.out / ("report_internal.md" if cal else "report.md")).write_text(report, encoding="utf-8")
+    # Steven's numbers and the internal cost rows go to git-ignored files only; the committed report.md carries neither.
+    public, full = report.replace("@@STEVEN@@\n", ""), report.replace("@@STEVEN@@", steven_md)
+    if cal:
+        (a.out / "report_internal.md").write_text(full, encoding="utf-8")
+    else:
+        if "Steven" in public:
+            raise SystemExit("report.md would carry Steven's numbers; nothing written")
+        (a.out / "report.md").write_text(public, encoding="utf-8")
+        (a.out / "report_steven.md").write_text(full, encoding="utf-8")
     print(json.dumps({k_: v for k_, v in p.items()}, indent=1, default=float))
-    print(basin_tbl, sv_tbl, afe_tbl, sep="\n")
+    print(basin_tbl, afe_tbl, sep="\n")
     share = a.out / "box_capex_first_pass.html"
-    share.write_text(_share_page(d, report, built), encoding="utf-8")
+    share.write_text(_share_page(d, full, built), encoding="utf-8")
     print(f"{share} {share.stat().st_size / 1e6:.1f} MB")
     print(d[["dc_mm", "dc_ft", "dcf_ft"]].describe(percentiles=[.05, .25, .5, .75, .95]).round(1).to_string())
     return 0
