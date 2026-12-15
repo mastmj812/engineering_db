@@ -51,7 +51,7 @@ def test_state_line_splits_the_delaware_only():
 def test_page_gets_its_data_and_never_the_study_model():
     geo = '{"type":"LineString","coordinates":[[-103.6,31.9],[-103.6,31.93]]}'
     row = {"basin": "delaware", "formation_blueox": "WCA_1", "geo": geo, "turn_geo": None, "steven_drill_mm": 3.0, "steven_compl_mm": 4.0, "steven_fac_mm": 1.0,
-           "steven_capex_mm": 8.0, "steven_run": 1, "steven_pushed": pd.Timestamp("2026-01-02"), "novi_implied_dc_mm": 8.5, "novi_implied_dcf_mm": 9.5, "dcf_mm": 7.6543,
+           "steven_capex_mm": 8.0, "steven_run": 1, "steven_pushed": pd.Timestamp("2026-01-02 18:00", tz="UTC"), "novi_implied_dc_mm": 8.5, "novi_implied_dcf_mm": 9.5, "dcf_mm": 7.6543,
            "well_name": "</script>X", "completed_lateral_ft": 10_000.0, "target_tvd_ft": 10_500.0, "well_type": "single", "state": "Texas"}
     d = pd.DataFrame([row, {**row, "steven_drill_mm": np.nan, "steven_compl_mm": np.nan, "steven_fac_mm": np.nan, "steven_capex_mm": np.nan}])
     page = _share_page(d, [], "2026-01-03T00:00")

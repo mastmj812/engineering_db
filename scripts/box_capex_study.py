@@ -184,7 +184,7 @@ def _share_page(d: pd.DataFrame, lines: list[dict], built: str) -> str:
                           r.well_name, int(r.completed_lateral_ft), int(r.target_tvd_ft), int(r.well_type == "uturn"), r.state])
         basins[b] = {"benches": benches, "f": feats}
     priced = d[d.steven_capex_mm.notna()]
-    data = {"basins": basins, "lines": lines, "built": built[:10], "deck": DECK, "pushed": f"{priced.steven_pushed.max():%Y-%m-%d}",
+    data = {"basins": basins, "lines": lines, "built": built[:10], "deck": DECK, "pushed": f"{priced.steven_pushed.max().tz_convert('America/Chicago'):%Y-%m-%d %H:%M} CT",
             "runs": " and ".join(str(int(x)) for x in sorted(priced.steven_run.unique()))}
     return PAGE.read_text(encoding="utf-8").replace("/*DATA*/null", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"), 1)
 
