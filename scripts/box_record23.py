@@ -312,7 +312,7 @@ def measure_delaware(a: argparse.Namespace) -> int:
     prec = pp.precedent(kc, pp.siblings(cl))
     inc = pp.decide_all(cfg, pp.haircut_lookup(pd.read_csv(ppr.HAIRCUT_TABLE)), prec)
     fac = rc.stick_factors(L, bsn.DELAWARE, ids)
-    oc = rc.outcomes(inc, fac)
+    oc = rc.outcomes(inc, fac, rc.near_parents(L) if a.far_parents == "forecast" else None)
     d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
     d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]].rename(columns={"factor": "factor_table"}))
     d["factor_table"] = inc["factor"].reindex(d.index)
@@ -453,7 +453,7 @@ def measure_midland_run(a: argparse.Namespace) -> int:
     inc.loc[unfit, "outcome"] = "unfit_no_usable_rung"
     inc.loc[unfit & (near.reindex(cfg.index) <= sp.SPACING_FLOOR_FT), "outcome"] = "no_forecast_spacing"
     fac = rc.stick_factors(Lp, bsn.MIDLAND, ids)
-    oc = rc.outcomes(inc.assign(outcome=inc["outcome"].replace({"unfit_no_usable_rung": "haircut"})), fac)
+    oc = rc.outcomes(inc.assign(outcome=inc["outcome"].replace({"unfit_no_usable_rung": "haircut"})), fac, rc.near_parents(Lp) if a.far_parents == "forecast" else None)
     # the configuration + D114 key columns box.pud_proximity stores (as measure_delaware joins them; missing here until the 23b store)
     d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
     d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]])
@@ -867,6 +867,8 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("measure")
     m.add_argument("--basin", choices=(bsn.DELAWARE, bsn.MIDLAND), required=True)
     m.add_argument("--src-run", type=int, default=rc.DELAWARE_SOURCE_RUN)
+    m.add_argument("--far-parents", choices=("refuse", "forecast"), default="refuse",
+                   help="forecast: a stick the precedent gates refuse only for producers that are not near it keeps its forecast (refresh of December 2026)")
     m.add_argument("--prec-runs", type=Path, default=RUNS / "prox")
     m.add_argument("--from-cache", action="store_true")
     m.add_argument("--box-db", choices=("live", "rehearsal"), default="live", help="where the source run's box rows are (curated: live)")

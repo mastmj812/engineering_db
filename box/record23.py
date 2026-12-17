@@ -53,6 +53,10 @@ FORECAST_OUTCOMES = (LEVEL_UNEXPOSED, SINGLE, MULTI)
 NO_FORECAST = ("no_forecast_precedent", "no_forecast_package", "no_forecast_pattern", "no_forecast_spacing")
 OUTCOMES = (*FORECAST_OUTCOMES, *NO_FORECAST)
 REL_TOL = 1e-9
+# Refresh of December 2026 (Michael, 2026-12-17): the precedent gates refuse a stick only for a producer NEAR it. Near = at its own
+# level (<= 150 ft vertically, <= 1,400 ft sideways) or in the zone above / below (<= 550 ft vertically, <= 400 ft sideways).
+# A stick refused only for farther producers is forecast at the D150 factor like any other.
+NEAR_OWN_FT, NEAR_ZONE_FT = (150.0, 1400.0), (550.0, 400.0)      # (vertical, sideways)
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -140,10 +144,21 @@ def stick_factors(pud_links: pd.DataFrame, basin: str, ids: list[str] | None = N
     return st
 
 
-def outcomes(incumbent: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame:
+def near_parents(pud_links: pd.DataFrame) -> set[str]:
+    """Stick ids (or leg keys) with a counting parent near them; same parents as stick_factors reads (rel 'parent', >= 30 % alongside)."""
+    q = pud_links[(pud_links["rel"] == "parent") & (pud_links["overlap"] >= pc.MIN_OVERLAP)]
+    dv, dh = q["dv_ft"].to_numpy(float), q["dh_ft"].to_numpy(float)
+    own = (dv <= NEAR_OWN_FT[0]) & (dh <= NEAR_OWN_FT[1])
+    zone = (dv > NEAR_OWN_FT[0]) & (dv <= NEAR_ZONE_FT[0]) & (dh <= NEAR_ZONE_FT[1])
+    return set(q.loc[own | zone, "child"].astype(str))
+
+
+def outcomes(incumbent: pd.DataFrame, factors: pd.DataFrame, near: set[str] | None = None) -> pd.DataFrame:
     """The step-23 outcome per stick: the incumbent no-forecast outcomes stand (D114 / pattern / spacing, unchanged by D150);
     every other stick is forecast at the D150 factor, labelled by its D150 counting-parent count. `incumbent` indexed by stick id
-    with an `outcome` column (box/prox_pud or box/step21_prox vocabulary); `factors` = stick_factors(...) on the same ids."""
+    with an `outcome` column (box/prox_pud or box/step21_prox vocabulary); `factors` = stick_factors(...) on the same ids.
+    `near` (near_parents): a refusal stands only for a stick in it; the others come back (`far_parents_only`). None = every refusal
+    stands, as in every record through runs 36 / 38."""
     inc = incumbent["outcome"].astype(str)
     f = factors.reindex(inc.index)
     if f["factor"].isna().any():
@@ -151,9 +166,13 @@ def outcomes(incumbent: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame:
     n = f["n_parents"].astype(int).to_numpy()
     lab = np.where(n == 0, LEVEL_UNEXPOSED, np.where(n == 1, SINGLE, MULTI))
     no = inc.isin(NO_FORECAST).to_numpy()
+    far = no & ~inc.index.astype(str).isin(near) if near is not None else np.zeros(len(no), bool)
+    no = no & ~far
     out = pd.DataFrame({"outcome": np.where(no, inc.to_numpy(), lab), "factor": f["factor"].to_numpy(float), "F_rule": f["F_rule"].to_numpy(float),
                         "n_parents_d150": n, "pattern_d150": f["pattern"].to_numpy(), "incumbent_outcome": inc.to_numpy()}, index=inc.index)
     out["keep"] = ~no
+    if near is not None:
+        out["far_parents_only"] = far
     bad = sorted(set(out["outcome"]) - set(OUTCOMES))
     if bad:
         raise ValueError(f"unknown outcomes {bad}")

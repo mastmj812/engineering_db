@@ -216,3 +216,23 @@ def test_flip_refuses_unpriced_unless_allowed():
     assert sr.flip_refusal(unpriced, allow_unpriced=True) is None
     assert sr.flip_refusal({"forecast_locations": 10, "ok": True}, allow_unpriced=False) is None
     assert sr.flip_refusal({"forecast_locations": 0, "ok": False}, allow_unpriced=True)  # an empty run never flips
+
+
+def _near_links(rows):
+    return pd.DataFrame([{"child": c, "rel": "parent", "overlap": o, "dv_ft": v, "dh_ft": h} for c, v, h, o in rows])
+
+
+def test_near_parents_reads_own_level_and_the_zone():
+    q = _near_links([("own", 100, 1400, 0.5), ("own_far", 100, 1500, 0.5), ("zone", 550, 400, 0.5), ("deep", 600, 100, 0.5), ("wide", 400, 500, 0.5), ("short", 100, 100, 0.2)])
+    assert rc.near_parents(q) == {"own", "zone"}
+
+
+def test_far_parent_refusals_come_back_and_near_ones_stand():
+    ids = ["far", "near", "plain"]
+    inc = pd.DataFrame({"outcome": ["no_forecast_precedent", "no_forecast_package", "haircut"]}, index=ids)
+    f = pd.DataFrame({"factor": [0.8, 0.7, 0.9], "F_rule": [0.76, 0.67, 0.86], "n_parents": [2, 3, 1], "pattern": "none"}, index=ids)
+    was = rc.outcomes(inc, f)
+    assert list(was["keep"]) == [False, False, True] and "far_parents_only" not in was
+    now = rc.outcomes(inc, f, near={"near"})
+    assert list(now["outcome"]) == [rc.MULTI, "no_forecast_package", rc.SINGLE]
+    assert list(now["keep"]) == [True, False, True] and list(now["far_parents_only"]) == [True, False, False]
