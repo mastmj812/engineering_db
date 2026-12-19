@@ -460,6 +460,7 @@ def predict_location_v2(loc: dict[str, Any]) -> dict[str, Any]:
         if m2:
             mult = lateral_multiplier(float(loc2["lateral_ft"]), [pool2["lateral"][i] for i in idx2], (), basin)
             out["box_v2"] = {s: m2[s] * mult for s in STREAMS}
+            out["box_v2_analogs"] = [str(pool2["api10"][i]) for i in idx2]  # provenance only (the re-score saves it); nothing reads it back
     for name, (pool_key, rules) in (_STATE.get("variants16") or {}).items():  # step 16, pre-registered in box/step16.py
         p16 = _STATE[pool_key]
         i16, r16, f16, mode16 = select_cohort_v2(p16, tree, cfg, loc2, bench=bench, rules=rules, basin=basin)
@@ -470,6 +471,7 @@ def predict_location_v2(loc: dict[str, Any]) -> dict[str, Any]:
                 L16, lats16 = float(loc2["lateral_ft"]), [p16["lateral"][i] for i in i16]
                 mult16 = lateral_multiplier(L16, lats16, f16, basin)
                 out[name] = {s: m16[s] * mult16 for s in STREAMS}
+                out[f"{name}_analogs"] = [str(p16["api10"][i]) for i in i16]  # provenance only, as box_v2_analogs
                 out[f"{name}_lat_ratio"] = L16 / float(np.mean(lats16))
                 if name in (_STATE.get("linear_twins") or ()):  # step 16 Cui-vs-linear check: same cohort, linear per-ft
                     out[f"{name}_lin"] = {s: m16[s] * L16 / 1000.0 for s in STREAMS}
