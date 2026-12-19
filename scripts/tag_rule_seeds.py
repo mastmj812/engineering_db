@@ -57,6 +57,7 @@ CARD_SETS: list[tuple[str, int]] = [
     ("wcc-wcb2-round3-cards-2026-12-14", 3), ("wcc-wcb2-round4-cards-2026-12-14", 3),
     ("wcc-wcb2-round5-cards-2026-12-14", 3), ("other-round2-cards-2026-12-14", 3),
     ("wcc-wcb2-round6-cards-2026-12-14", 3),
+    ("october-list-cards-2026-12-19", 3),   # October analog-list card verdicts never loaded as tags; every verdict ACCEPT on the carded bench
 ]
 # Card sets that re-judge wells which already carry a human call (input = that call). A verdict with a code replaces
 # the earlier call, including a pre-rule override row; a hold leaves the earlier call as it stands.
