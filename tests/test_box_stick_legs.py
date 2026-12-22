@@ -133,12 +133,14 @@ def test_stick_inputs_reads_box_tables_for_box_sticks_and_the_old_ones_for_novi(
 
 
 def test_both_measures_expand_then_fold_and_a_novi_run_takes_neither_step():
-    for fn, links in ((r23.measure_delaware, "(L,)"), (r23.measure_midland_run, "(Lp, bd)")):
-        src = inspect.getsource(fn)
+    # the measure of a stored run reads its sticks, then hands them to the core that scripts.box_refresh26 also runs on a build file
+    for fn, core, links in ((r23.measure_delaware, r23.delaware_outcomes, "(L,)"), (r23.measure_midland_run, r23.midland_outcomes, "(Lp, bd)")):
+        src, inner = inspect.getsource(fn), inspect.getsource(core)
         assert "p, recon, box_run = stick_inputs(p, box, conn, sdp._EREBOR_SQL)" in src
-        assert "pm = sl.expand(p) if box_run else p" in src and f"d, {links} = fold_legs(d, " in src and "if box_run:" in src
-        assert src.index("fold_legs(") < src.index('open(out / "pud_links.pkl", "wb")')              # the stored links are the folded ones
-        assert src.index("pm = sl.expand(p) if box_run else p") < src.index("ppr.pud_links(")
+        assert f"{core.__name__}(p, u, through, " in src and "box_run)" in src
+        assert src.index(f"{core.__name__}(") < src.index('open(out / "pud_links.pkl", "wb")')        # the stored links are the folded ones
+        assert "pm = sl.expand(p) if box_run else p" in inner and f"d, {links} = fold_legs(d, " in inner and "if box_run:" in inner
+        assert inner.index("pm = sl.expand(p) if box_run else p") < inner.index("ppr.pud_links(") < inner.index("fold_legs(") < inner.index("return d, ")
 
 
 def test_the_derived_store_takes_realized_and_not_drillable_from_the_nightly_for_a_box_run():
