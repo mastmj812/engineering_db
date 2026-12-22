@@ -36,6 +36,7 @@ from box import acceptance as ac
 from box import analog as an
 from box import production as pr
 from box import record23 as rc
+from box import refresh26 as r26
 from box import step16 as s16
 from box import step21 as st21
 from dealintake import config as di_config
@@ -122,9 +123,11 @@ def equivalence(P: dict[str, Any], locs: list[dict[str, Any]], res: list[dict[st
 
 def fit_group(conn: Any, a: argparse.Namespace, u: pd.DataFrame, group: str, cfg: Any, t0: float) -> dict[str, Any]:
     """The cached half: pool, locations, raw fits, equivalence, F(k), analog meta. Nothing here reads the evidence pack."""
-    P = pud.build_pool_analog(conn, a.workers, st21.POOL_DIR, group, measured=True, last=a.data_through)
+    P = pud.build_pool_analog(conn, a.workers, a.wells, group, measured=True, last=a.data_through)
     print(f"[{group}] pool {len(P['pool']['api10'])} wells, cutoff {P['cutoff']} (through {P['asof']}) ({time.time() - t0:.0f} s)", flush=True)
     locs = pud.locations(u, conn, group)
+    if a.only is not None:  # pilot: only these sticks
+        locs = [x for x in locs if x["stick_id"] in a.only]
     if a.limit:
         locs = locs[: a.limit]
     res = pr.fit_many(locs, P["pool"], P["pool2"], cfg, a.workers, bench=P["label"], rules=st21.RULES, basin=P["basin"])
@@ -150,15 +153,16 @@ def finish_group(a: argparse.Namespace, group: str, built: dict[str, Any]) -> di
     import copy
 
     ev = a.pack["groups"][group]
-    tier = ev["tier"]
-    hcut = haircut_of(ev)
+    cal = bool(a.calibrated)  # refresh 2026-12: no haircut here, the bench calibration is applied after proximity
+    tier = r26.TIER if cal else ev["tier"]
+    hcut = None if cal else haircut_of(ev)
     if hcut is not None:
         bad = pud.p9r.guard_table({s: t for s, t in hcut.items() if t is not None})
         if bad:
             raise SystemExit(f"[{group}] 9c guard REFUSES the D102 table: {bad}")
     res = copy.deepcopy(built["results"])
     fit = built["fit"]
-    mn = method_none(group, tier)
+    mn = r26.HAIRCUT_NONE if cal else method_none(group, tier)
     pud.apply_haircut_all(res, hcut, mn)
     guard: dict[str, Any] = {"applies": hcut is not None, **pud.p9r.GUARD}
     if hcut is not None:
@@ -167,13 +171,14 @@ def finish_group(a: argparse.Namespace, group: str, built: dict[str, Any]) -> di
         if bad:
             raise SystemExit(f"[{group}] 9c guard REFUSES the applied haircut: {bad}")
     guard["verdict"] = "pass" if hcut is not None else "not applicable (no haircut)"
-    disc = ev["disclosure"]
-    fl = flags(group, disc)
+    disc = ({"selection": ev["disclosure"]["selection"], "refresh": r26.NAME,
+             "note": "the tuning / holdout bias disclosure of the step-23 pack is retired; see the calibration block of the run"} if cal else ev["disclosure"])
+    fl = [r26.FLAG] if cal else flags(group, disc)
     for r in res:
         r["flags"] = list(r["flags"]) + fl
-    rec = {"spec": ev["spec"], "tier": tier, "selection": {"decision": "D146-D149", "rules": dataclasses.asdict(st21.RULES) | {"translate_range": [
+    rec = {"spec": st21.RAW if cal else ev["spec"], "tier": tier, "selection": {"decision": "D146-D149", "rules": dataclasses.asdict(st21.RULES) | {"translate_range": [
            st21.RULES.translate_range[0], "inf"]}, "evidence_sha256": a.pack_sha256, "definition_digest": st21.DIGEST},
-           "coverage_class": pr.covered_class(group), "guard": guard, "wells_dir": str(st21.POOL_DIR), "label": fit["label"], "extent_id": fit["extent_id"],
+           "coverage_class": pr.covered_class(group), "guard": guard, "wells_dir": str(a.wells), "label": fit["label"], "extent_id": fit["extent_id"],
            "n_pool": fit["n_pool"], "n_excluded": fit["n_excluded"], "k_areas": fit["k_areas"],
            "haircut": pud.haircut_record(hcut, res, mn), "calendar_factor": fit["calendar_factor"], "disclosure": disc, "equivalence": fit["equivalence"],
            "n_locations": len(built["locs"]), "n_forecast": sum("oil" in r.get("streams", {}) for r in res)}
@@ -188,18 +193,21 @@ def cmd_build(a: argparse.Namespace) -> int:
     got = {k: v["factor"] for k, v in (h.get("oil") or {}).items()}
     want = rc.d102_shipped()
     same = set(got) == set(want) and all(abs(got[k] - want[k]) <= 1e-12 * want[k] for k in want)
-    if not same and not a.allow_other_haircut:
+    if not same and not a.allow_other_haircut and not a.calibrated:
         raise SystemExit(f"pack WCA_1 haircut {got} != the haircut of record {rc.d102_shipped()} (D154 (a)); --allow-other-haircut for a sensitivity")
     a.out.mkdir(parents=True, exist_ok=True)
     cfg = di_config.load()
     B: dict[str, dict[str, Any]] = {}
     with get_connection() as conn:
         a.source = getattr(a, "source", pr.SOURCE_NOVI)
-        u = pr.universe(conn, a.groups, source=a.source)
+        u = pud.read_universe(conn, a.groups, a.source, a.box_db)
+        a.only = pud.only_ids(a.only_file)
         n_in = {g: int((u.coverage.isin(pr.COVERED) & (u.prod_bench == g)).sum()) for g in a.groups}
         print(f"code {code_sha}; universe {len(u):,} ({u['coverage'].value_counts().to_dict()}); in-extent per group {n_in}", flush=True)
         meta = {"code_key": pud.code_key(), "limit": int(a.limit), "data_through": str(a.data_through),
                 **({"source": a.source} if a.source != pr.SOURCE_NOVI else {}),
+                **({"wells": str(a.wells)} if a.wells != st21.POOL_DIR else {}), **({"box_db": a.box_db} if a.box_db != "live" else {}),
+                **({"only_file": str(a.only_file)} if a.only_file else {}),
                 "universe_sha256": hashlib.sha256(u.sort_values("stick_id")[["stick_id", "coverage", "prod_bench"]].astype(str).to_csv(index=False)
                                                   .encode("utf-8")).hexdigest()}
         for g in a.groups:
@@ -216,12 +224,15 @@ def cmd_build(a: argparse.Namespace) -> int:
     first = B[a.groups[0]]
     run = {"built_at": dt.datetime.now(tz=dt.UTC).isoformat(timespec="seconds"), "basin": pr.run_basin(a.groups), "code_sha": code_sha,
            "engine_sha": boxfit_sha(), "dealintake_config": int(cfg.raw.get("config_version")), "report_version": sorted(set(u["report_version"])),
-           "wells_dir": str(st21.POOL_DIR), "data_through": first["P"]["asof"], "cutoff": first["P"]["cutoff"], "k_areas": 0,
+           "wells_dir": str(a.wells), "data_through": first["P"]["asof"], "cutoff": first["P"]["cutoff"], "k_areas": 0,
            "n_pool": r0["n_pool"], "n_excluded": r0["n_excluded"], "haircut": r0["haircut"], "calendar_factor": r0["calendar_factor"],
-           "disclosure": {**r0["disclosure"], "method_23_base": rc.method_block() | {"note": "base run: proximity applied by the derived record"}},
+           "disclosure": {**r0["disclosure"], **({} if a.calibrated else {"method_23_base": rc.method_block() | {"note": "base run: proximity applied by the derived record"}})},
            "equivalence": r0["equivalence"], "benches": list(a.groups), "by_bench": by,
            "selection": {"name": "step21_rev8", "decision": "D146-D149", "evidence": str(a.pack_path), "evidence_sha256": a.pack_sha256}}
     run.update(pud.box_stick_provenance(u))
+    if a.calibrated:  # the step-23 method block is NOT stored: this run is not the method the 2028 test is frozen on (box/refresh26.diff_vs_21d)
+        run["refresh"] = {"name": r26.NAME, "method": r26.method_block(run["basin"]), "departs_from_21d": r26.diff_vs_21d(), "box_db": a.box_db,
+                          "pilot": str(a.only_file) if a.only_file else None}
     with open(a.out / "run.pkl", "wb") as fh:
         pickle.dump({"run": run, "universe": u, "locs": [x for g in a.groups for x in B[g]["locs"]],
                      "results": [r for g in a.groups for r in B[g]["results"]],
@@ -255,6 +266,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--source", choices=pr.BUILD_SOURCES, default=pr.SOURCE_BOX,
                    help="the location universe = the Midland record BOX stick set. A run on Novi sticks can no longer be built "
                         "(BOX sticks phase 8)")
+    b.add_argument("--wells", type=Path, default=st21.POOL_DIR, help="the analog well lists (default: the frozen box/step21.POOL_DIR)")
+    b.add_argument("--calibrated", action="store_true",
+                   help="refresh 2026-12: no haircut, no tier; the bench calibration is applied after proximity (scripts.box_refresh26 derive)")
+    b.add_argument("--box-db", choices=("live", "rehearsal"), default="live",
+                   help="where the record stick set is read: rehearsal = a candidate set in the scripts.box_rehearsal container")
+    b.add_argument("--only-file", type=Path, default=None, help="pilot: fit only the stick ids listed in this file (never stored)")
     s = sub.add_parser("store")
     s.add_argument("--out", type=Path, default=Path("runs") / "step23" / "midland_base")
     a = ap.parse_args(argv)

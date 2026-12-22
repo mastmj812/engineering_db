@@ -67,6 +67,7 @@ from box import production as pr
 from box import production9c as p9
 from box import production16 as p16
 from box import production_run9 as p9r
+from box import refresh26 as r26
 from box import step16 as s16
 from box import tc_area_report as tar
 from box import tc_curve_report as rep
@@ -263,6 +264,25 @@ def cmd_annotate(a: argparse.Namespace) -> int:
     return 0
 
 
+def read_universe(conn: Any, groups: list[str], source: str, box_db: str = "live") -> pd.DataFrame:
+    """The build's location universe. box_db 'rehearsal' = read it from the scripts.box_rehearsal container (a CANDIDATE stick set
+    made the record there, refresh 2026-12); everything else the build reads (pools, production) still comes from `conn`."""
+    if box_db != "rehearsal":
+        return pr.universe(conn, groups, source=source)
+    from scripts import box_rehearsal as reh
+
+    box = reh._box_conn()
+    try:
+        return pr.universe(box, groups, source=source)
+    finally:
+        box.close()
+
+
+def only_ids(path: Path | None) -> set[int] | None:
+    """Stick ids of a pilot build (one per line); None = every stick."""
+    return None if path is None else {int(x) for x in path.read_text(encoding="utf-8").split()}
+
+
 def locations(u: pd.DataFrame, conn: Any, bench: str | None = None) -> list[dict[str, Any]]:
     """Covered candidates as harness locations: midpoint xy (UTM 13N ft), Novi planned lateral (stick length if missing; Novi PUD
     sticks are straight, so the completed lateral = the lateral), D64 planned spacing. `bench` = one PRODUCTION_BENCHES group
@@ -338,8 +358,11 @@ def build_bench(conn: Any, a: argparse.Namespace, u: pd.DataFrame, bench: str, c
     `a.selection == "r2"` (D121, step 16d): measured-spacing pool, the r2 rules, the haircut / disclosure / flags of the frozen
     evidence pack (a.pack, box/production16) instead of the pre-D121 tables and texts."""
     r2 = getattr(a, "selection", "v2") == "r2"
+    cal = bool(getattr(a, "calibrated", False))  # refresh 2026-12: no haircut here, the bench calibration is applied after proximity
+    if cal and not r2:
+        raise SystemExit("--calibrated needs --selection r2")
     ev = a.pack["groups"][bench] if r2 else None
-    hcut = (p16.haircut_from_pack(ev) if r2 else p9.haircut_for(bench))
+    hcut = None if cal else (p16.haircut_from_pack(ev) if r2 else p9.haircut_for(bench))
     if hcut is not None:  # 9c haircut guard, table half: refuse before any fit (a stream without a haircut has no table)
         bad = p9r.guard_table({s: t for s, t in hcut.items() if t is not None})
         if bad:
@@ -368,7 +391,10 @@ def build_bench(conn: Any, a: argparse.Namespace, u: pd.DataFrame, bench: str, c
     if not eq["max_rel_diff"] <= 1e-12:
         raise SystemExit(f"[{bench}] box_v2 path is NOT the harness's: {eq}")
     F = calendar_factor(P, a.workers, r2=r2)
-    if r2:
+    if cal:
+        disc = {"selection": ev["disclosure"]["selection"], "refresh": r26.NAME,
+                "note": "the walk-forward bias disclosure of the evidence pack is retired; see the calibration block of the run"}
+    elif r2:
         disc = ev["disclosure"]
     elif bench == "WCA":
         cells = pd.concat([pd.read_csv(ACC / "cells_tuning_v2.csv"), pd.read_csv(ACC / "cells_holdout_v2.csv")], ignore_index=True)
@@ -377,7 +403,7 @@ def build_bench(conn: Any, a: argparse.Namespace, u: pd.DataFrame, bench: str, c
         disc = p9.bench_disclosure(bench, hcut)
     else:
         disc = p9r.disclosure_for(bench)
-    method_none = p16.haircut_method_none(bench) if r2 else p9r.haircut_method_none(bench)
+    method_none = r26.HAIRCUT_NONE if cal else p16.haircut_method_none(bench) if r2 else p9r.haircut_method_none(bench)
     apply_haircut_all(res, hcut, method_none)
     guard: dict[str, Any] = {"applies": hcut is not None, **p9r.GUARD}
     if hcut is not None:  # 9c haircut guard, tail half: the applied D92 g(48)
@@ -388,6 +414,9 @@ def build_bench(conn: Any, a: argparse.Namespace, u: pd.DataFrame, bench: str, c
             raise SystemExit(f"[{bench}] 9c haircut guard REFUSES the applied haircut: {bad}")
     guard["verdict"] = "pass" if hcut is not None else "not applicable (no haircut)"
     for x, r in zip(locs, res, strict=True):  # caveat text travels with the row (pud_forecast.flags -> erebor's workup table)
+        if cal:
+            r["flags"] = [*list(r["flags"]), r26.FLAG]
+            continue
         if r2:  # D121: the tier / disclosed-bias / thin-control lines (the pre-D121 edge and tier texts quote box_v2 numbers)
             r["flags"] = list(r["flags"]) + p16.flags(bench, disc)
             continue
@@ -398,7 +427,7 @@ def build_bench(conn: Any, a: argparse.Namespace, u: pd.DataFrame, bench: str, c
         if bench in p9r.GROUPS[3:]:
             side = x.get("edge_region", "interior").split(" ")[0] if x.get("edge_region", "interior") != "interior" else None
             r["flags"] = list(r["flags"]) + p9r.group_flags(bench, disc, side)
-    rec = {"spec": p16.spec_label(bench) if r2 else p9.record_variant(bench), "tier": p9r.tier(bench),
+    rec = {"spec": p16.SELECTION if cal else p16.spec_label(bench) if r2 else p9.record_variant(bench), "tier": r26.TIER if cal else p9r.tier(bench),
            "selection": ({"decision": "D121", "rules": disc["selection"]["rules"], "evidence_sha256": a.pack_sha256} if r2 else None), "coverage_class": pr.covered_class(bench), "guard": guard,
            "wells_dir": str(wells_dir), "label": P["label"], "extent_id": P["extent_id"], "n_pool": len(P["pool"]["api10"]),
            "n_excluded": P["n_excluded"], "k_areas": P["k_areas"], "haircut": haircut_record(hcut, res, method_none), "calendar_factor": F,
@@ -441,6 +470,9 @@ def resume_meta(code: str, a: argparse.Namespace, u: pd.DataFrame) -> dict[str, 
     key = u.sort_values("stick_id")[["stick_id", "coverage", "prod_bench"]].astype(str).to_csv(index=False).encode("utf-8")
     meta = {"code_key": code, "selection": a.selection, "evidence_sha256": a.pack_sha256, "wells": str(a.wells), "limit": int(a.limit),
             "universe_sha256": hashlib.sha256(key).hexdigest()}
+    for k in ("calibrated", "box_db", "data_through", "only_file"):  # refresh 2026-12 switches; absent on an ordinary build, whose key is unchanged
+        if getattr(a, k, None):
+            meta[k] = str(getattr(a, k))
     if getattr(a, "source", pr.SOURCE_NOVI) != pr.SOURCE_NOVI:  # a Novi build's cache key is unchanged
         meta["source"] = a.source
     return meta
@@ -478,7 +510,9 @@ def cmd_build(a: argparse.Namespace) -> int:
     a.pack, a.pack_sha256 = (load_evidence(a.evidence) if a.selection == "r2" else (None, None))
     B: dict[str, dict[str, Any]] = {}
     with get_connection() as conn:
-        u = pr.universe(conn, a.benches, source=getattr(a, "source", pr.SOURCE_NOVI))  # the run's basin only (D130); Novi sticks or the record BOX stick set
+        # the run's basin only (D130): the record BOX stick set, live or (a candidate set) in the rehearsal container
+        u = read_universe(conn, a.benches, getattr(a, "source", pr.SOURCE_NOVI), getattr(a, "box_db", "live"))
+        a.only = only_ids(getattr(a, "only_file", None)) if getattr(a, "only", None) is None else a.only
         n_in = {b: int((u.coverage.isin(pr.COVERED) & (u.prod_bench == b)).sum()) for b in a.benches}
         print(f"universe {len(u)}; in-extent candidates per group {n_in} ({time.time() - t0:.0f} s)", flush=True)
         meta = resume_meta(code_key(), a, u)
@@ -503,6 +537,9 @@ def cmd_build(a: argparse.Namespace) -> int:
            "haircut": r0["haircut"], "calendar_factor": r0["calendar_factor"], "disclosure": r0["disclosure"], "equivalence": r0["equivalence"],
            "benches": list(a.benches), "by_bench": by_bench,
            "selection": {"name": a.selection, "decision": "D121", "evidence": str(a.evidence), "evidence_sha256": a.pack_sha256} if a.selection == "r2" else None}
+    if getattr(a, "calibrated", False):
+        run["refresh"] = {"name": r26.NAME, "method": r26.method_block(run["basin"]), "box_db": getattr(a, "box_db", "live"),
+                          "pilot": str(a.only_file) if getattr(a, "only_file", None) else None}
     run.update(box_stick_provenance(u))
     locs = [x for b in a.benches for x in B[b]["locs"]]
     res = [r for b in a.benches for r in B[b]["results"]]
@@ -1068,6 +1105,13 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--source", choices=pr.BUILD_SOURCES, default=pr.SOURCE_BOX,
                        help="build: the location universe = the basin's record BOX stick set. A run on Novi sticks can no "
                             "longer be built (BOX sticks phase 8)")
+        if name == "build":  # refresh 2026-12
+            p.add_argument("--calibrated", action="store_true",
+                           help="no haircut, no tier: the bench calibration is applied after proximity (scripts.box_refresh26 derive)")
+            p.add_argument("--box-db", choices=("live", "rehearsal"), default="live",
+                           help="where the record stick set is read: rehearsal = a candidate set in the scripts.box_rehearsal container")
+            p.add_argument("--data-through", type=dt.date.fromisoformat, default=None, help="pin the last full month (default: the live one)")
+            p.add_argument("--only-file", type=Path, default=None, help="pilot: fit only the stick ids listed in this file (never stored)")
         if name in ("rehaircut", "augment"):
             p.add_argument("--from", dest="src", type=Path, required=True, help="existing build artifact dir (run.pkl)")
         if name == "augment":
