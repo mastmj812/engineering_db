@@ -31,12 +31,17 @@ NAME = "box-rehearsal"
 IMAGE = "postgis/postgis:16-3.4"  # what the 2026-10-20 proximity rehearsal ran on; the dump's PG17-only SETs are stripped
 PORT = 5437
 PASSWORD = "rehearsal"  # throwaway container on localhost only
+# a second database of the same container (BOX_REHEARSAL_DB=stage5): a rehearsal seeded from live TODAY, beside the database an
+# earlier build read its candidate sets from, which is then left as it is
+DBNAME = os.environ.get("BOX_REHEARSAL_DB", "postgres")
 PG_BIN = Path(r"C:\Program Files\PostgreSQL\17\bin")
 ROLES = ("analyst_ro", "box_econ_writer")
 SEED_TABLES = ("bench_scope", "extent", "extent_edge", "tc_area", "type_curve", "tc_member", "risk_factor", "location", "location_source",
                "forecast_run",
                # sql/73 (BOX sticks): what etl/box_recon.py reads (gate 5b)
-               "location_set", "location_stick", "location_set_dsu", "location_set_bench", "location_set_well")
+               "location_set", "location_stick", "location_set_dsu", "location_set_bench", "location_set_well",
+               # sql/81 (flow-unit screen): what a record flip of a stick set leaves behind for erebor, narvi and deal-intake
+               "stick_screen", "stick_screen_stick", "stick_screen_window")
 # step 23b: what the derive store (realized / conflict join), sql/69 and erebor's BOX + econ screens read, copied as plain tables
 MIRROR = ("curated.reconciled_inventory", "curated.erebor_locations", "curated.intel_locations", "curated.producing_reference",
           "curated.intel_pad_geom", "curated.intel_pad_member", "curated.intel_formation_blueox", "curated.wells",
@@ -58,7 +63,7 @@ def _live_env() -> dict[str, str]:
 
 
 def _box_env() -> dict[str, str]:
-    return {**os.environ, "PGHOST": "localhost", "PGPORT": str(PORT), "PGDATABASE": "postgres", "PGUSER": "postgres", "PGPASSWORD": PASSWORD,
+    return {**os.environ, "PGHOST": "localhost", "PGPORT": str(PORT), "PGDATABASE": DBNAME, "PGUSER": "postgres", "PGPASSWORD": PASSWORD,
             "PGSSLMODE": "disable"}
 
 
@@ -75,12 +80,17 @@ def cmd_up(_: argparse.Namespace) -> int:
         _run(["docker", "run", "-d", "--name", NAME, "-e", f"POSTGRES_PASSWORD={PASSWORD}", "-p", f"{PORT}:5432", IMAGE])
     # PostGIS in `extensions`, as on live: the store SQL qualifies extensions.ST_* and the dumped DDL uses extensions.geometry
     # (the image installs PostGIS + topology / tiger into public at init; on a fresh, empty container move it: drop and re-create)
+    if DBNAME != "postgres":
+        e = {**_box_env(), "PGDATABASE": "postgres"}
+        has = subprocess.run([str(PG_BIN / "psql.exe"), "-Atc", f"SELECT 1 FROM pg_database WHERE datname = '{DBNAME}'"], env=e, capture_output=True, text=True, check=False)
+        if has.stdout.strip() != "1":
+            _run([str(PG_BIN / "psql.exe"), "-v", "ON_ERROR_STOP=1", "-q", "-c", f'CREATE DATABASE "{DBNAME}"'], env=e)
     sql = ("CREATE SCHEMA IF NOT EXISTS extensions;\n"
            "DO $$BEGIN IF NOT EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace "
            "WHERE e.extname = 'postgis' AND n.nspname = 'extensions') THEN "
            "DROP EXTENSION IF EXISTS postgis_tiger_geocoder CASCADE; DROP EXTENSION IF EXISTS postgis_topology CASCADE; "
            "DROP EXTENSION IF EXISTS postgis CASCADE; CREATE EXTENSION postgis SCHEMA extensions; END IF; END$$;\n"
-           "ALTER DATABASE postgres SET search_path = \"$user\", public, extensions;\n"
+           f"ALTER DATABASE \"{DBNAME}\" SET search_path = \"$user\", public, extensions;\n"
            + "".join(f"DO $$BEGIN CREATE ROLE {r} NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END$$;\n" for r in ROLES))
     # the image's entrypoint runs a temporary server for initdb, then restarts it: retry until a real session succeeds
     for _i in range(60):
@@ -191,7 +201,7 @@ def cmd_mirror(a: argparse.Namespace) -> int:
 
 
 def cmd_env(_: argparse.Namespace) -> int:
-    print(f"DB_HOST=localhost\nDB_PORT={PORT}\nDB_NAME=postgres\nDB_USER=postgres\nDB_PASSWORD={PASSWORD}\nDB_SSLMODE=disable")
+    print(f"DB_HOST=localhost\nDB_PORT={PORT}\nDB_NAME={DBNAME}\nDB_USER=postgres\nDB_PASSWORD={PASSWORD}\nDB_SSLMODE=disable")
     return 0
 
 

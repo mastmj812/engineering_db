@@ -266,6 +266,17 @@ JOIN st ON st.set_id = a.set_id AND st.pad_id = a.pad_id AND st.code = a.code
 """
 
 JUDGE_SQL = _JUDGE % PARAMS                 # literal SQL: the constants rendered once, no bind parameters (CREATE TABLE AS takes none)
+_REC_WHERE = "    FROM box.location_set\n    WHERE is_record\n),\nw AS MATERIALIZED"
+
+
+def judge_sql(set_ids: list[int] | None = None) -> str:
+    """The judge for the record sets (None = JUDGE_SQL, what the nightly runs) or for NAMED stored sets, record or not: the same
+    rule on a set that is about to become the record, so a forecast run can be stored on it before the record flip. Read-only."""
+    if set_ids is None:
+        return JUDGE_SQL
+    if JUDGE_SQL.count(_REC_WHERE) != 1:
+        raise RuntimeError("the judge no longer selects its sets where this function expects")
+    return JUDGE_SQL.replace(_REC_WHERE, _REC_WHERE.replace("is_record", "set_id IN (" + ", ".join(str(int(i)) for i in set_ids) + ")"))
 STALE_SQL = _STALE % PARAMS                 # still has {src}
 STATUS_COLS = ("set_id", "location_id", "basin", "pad_id", "formation_blueox", "n_legs", "status", "counts_as_inventory", "legs_matched",
                "matched_api10", "match_overlap", "match_basis", "conflict_reason", "pending_api10", "permit_api10", "crowded", "crowd_api10")

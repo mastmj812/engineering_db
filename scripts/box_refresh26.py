@@ -316,12 +316,35 @@ def dsu_inputs(lat: pd.DataFrame, forecast: pd.DataFrame, pads: set[int] | None 
     return z, row
 
 
+def density_dsus(P: dict[str, Any], lat: pd.DataFrame, forecast: pd.DataFrame, basin: str, pads: set[int] | None = None) -> list[Any]:
+    """The cross-sections the density step reads, one box/sticks/density_step.Dsu per DSU holding a forecast stick. `P`: the
+    flow-unit pull (scripts.box_sticks_flow_units.pull), `lat`: its laterals of the basin, `forecast`: the derive's sticks frame."""
+    from box.sticks import density_step as ds
+    from box.sticks import flow_units as fu
+    from scripts import box_sticks_flow_screen as sc
+
+    z, row = dsu_inputs(lat, forecast, pads)
+    cfg = ds.CFG
+    prec, weak = sc.Precedent(lat, P["pads"], cfg["precedent_ft"], cfg["rank"]), sc.weakness_fn(P["u"])
+    tg = fu.targets(cfg["substitutes"].get(basin, {}))
+    out = []
+    for (_, pad), q in z.groupby(["basin", "pad_id"], sort=True):
+        stick = (q["kind"] == "stick").to_numpy()
+        if not stick.any():
+            continue
+        cx, cy = float(q["cx"].iloc[0]), float(q["cy"].iloc[0])
+        code = q["code"].to_numpy()
+        benches = set(code) | {m for c in set(code) for m in tg.get(c, ())}
+        eur = {c: float(row["eur_ft"].get((pad, c), np.nan)) for c in set(code[stick])}
+        out.append(ds.Dsu(basin, int(pad), code, q["x_ft"].to_numpy(float), q["z_ft"].to_numpy(float), stick, prec.cap_fn(basin, cx, cy), eur,
+                          weak(basin, cx, cy, benches), tg))
+    return out
+
+
 def cmd_density(a: argparse.Namespace) -> int:
     from box import tag_scoreboard as sb
     from box.sticks import density_step as ds
-    from box.sticks import flow_units as fu
     from scripts import box_rehearsal as reh
-    from scripts import box_sticks_flow_screen as sc
     from scripts import box_sticks_flow_units as s1
 
     t0 = time.time()
@@ -348,22 +371,9 @@ def cmd_density(a: argparse.Namespace) -> int:
     lat = s1.laterals(P)
     lat = lat[lat["basin"] == basin]
     pilot = json.loads((a.forecast / "summary.json").read_text(encoding="utf-8")).get("pilot")
-    z, row = dsu_inputs(lat, f, set(f["pad_id"]) if pilot else None)
-    cfg = ds.CFG
-    prec, weak = sc.Precedent(lat, P["pads"], cfg["precedent_ft"], cfg["rank"]), sc.weakness_fn(P["u"])
-    tg = fu.targets(cfg["substitutes"].get(basin, {}))
     log, n_dsu = [], 0
-    for (_, pad), q in z.groupby(["basin", "pad_id"], sort=True):
-        stick = (q["kind"] == "stick").to_numpy()
-        if not stick.any():
-            continue
+    for d in density_dsus(P, lat, f, basin, set(f["pad_id"]) if pilot else None):
         n_dsu += 1
-        cx, cy = float(q["cx"].iloc[0]), float(q["cy"].iloc[0])
-        code = q["code"].to_numpy()
-        benches = set(code) | {m for c in set(code) for m in tg.get(c, ())}
-        eur = {c: float(row["eur_ft"].get((pad, c), np.nan)) for c in set(code[stick])}
-        d = ds.Dsu(basin, int(pad), code, q["x_ft"].to_numpy(float), q["z_ft"].to_numpy(float), stick, prec.cap_fn(basin, cx, cy), eur,
-                   weak(basin, cx, cy, benches), tg)
         log += ds.step(d)
     L = pd.DataFrame(log)
     gone = set() if not len(L) else {(int(r.pad_id), r.bench) for r in L[~L["put_back"]].itertuples()}
