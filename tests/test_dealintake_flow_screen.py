@@ -63,7 +63,8 @@ def test_override_is_a_bench_on_against_a_whole_flag():
 
 def test_seed_off_share_is_the_config_knob():
     cfg = yaml.safe_load((ROOT / ".claude" / "skills" / "deal-intake" / "config" / "thresholds.yaml").read_text(encoding="utf-8"))
-    assert cfg["config_version"] >= 20 and cfg["flow_screen"] == {"enabled": True, "seed_off_share": 1.0}
+    # v21: off since the December 2026 refresh (density runs before the record; no screen on the record sets)
+    assert cfg["config_version"] >= 21 and cfg["flow_screen"] == {"enabled": False, "seed_off_share": 1.0}
     seed = {"WCB_2": {"evaluate": True, "why": "x"}}
     assert fs.apply_to_seed(seed, fs.bench_flags(_unit()), seed_off_share=0.5) == ["WCB_2"]
 
