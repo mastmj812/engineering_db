@@ -1,6 +1,6 @@
 # oilgas data dictionary
 
-*Generated 2026-12-09 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
+*Generated 2026-12-23 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
 
 ## Data flow
 
@@ -18,7 +18,7 @@
 
 ### `raw_novi.DirectionalSurveys` (table)
 
-~16,842,280 rows | nightly (scripts.run_daily raw load)
+~17,046,264 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -46,7 +46,7 @@
 
 Novi unified history+forecast time series. IsForecasted=false rows duplicate raw_novi."WellMonths" actuals; IsForecasted=true rows are Novi's algorithmic decline forecast. Curated layer should filter on IsForecasted=TRUE to isolate new information.
 
-~17,168,938 rows | nightly (scripts.run_daily raw load)
+~17,393,688 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -74,7 +74,7 @@ Novi unified history+forecast time series. IsForecasted=false rows duplicate raw
 
 Novi Insights extended per-well attributes (completion intensity, cums, EURs, spacing, peak rates), one row per API10. Nightly full TRUNCATE + COPY from the bulk TSV. Primary source behind curated.wells.
 
-~96,398 rows | nightly (scripts.run_daily raw load)
+~96,746 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -209,7 +209,7 @@ Novi Insights extended per-well attributes (completion intensity, cums, EURs, sp
 
 Novi Insights monthly production actuals, grain (API10, Year, Month). Nightly INCREMENTAL upsert of rows newer than the live max(ModifiedAt) watermark (full snapshot rewrite is too heavy for the instance); deletions caught by on-demand reconcile.
 
-~5,294,523 rows | nightly (scripts.run_daily raw load)
+~5,305,804 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -249,7 +249,7 @@ Novi Insights monthly production actuals, grain (API10, Year, Month). Nightly IN
 
 Novi Insights per-well spacing metrics (closest-well distance ft, wells in radius, avg of closest two), one row per API10. Nightly full TRUNCATE + COPY from the bulk TSV.
 
-~64,658 rows | nightly (scripts.run_daily raw load)
+~65,392 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -275,7 +275,7 @@ Novi Insights per-well spacing metrics (closest-well distance ft, wells in radiu
 
 Novi Insights well header mirror, one row per wellbore keyed API10 (some synthetic Novi APIs). Nightly full TRUNCATE + COPY from the bulk TSV (etl/novi/load.py; sync forces no_diffs=True). Column names are quoted PascalCase as shipped.
 
-~96,398 rows | nightly (scripts.run_daily raw load)
+~96,746 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -361,7 +361,7 @@ Novi Insights well header mirror, one row per wellbore keyed API10 (some synthet
 
 Enverus DirectAccess v3 wells dataset mirror; one row per completion event, upsert key (wellid, completionid). Nightly incremental pull (updateddate cursor from meta.etl_log; etl/enverus/pull.py). Intake lowercases Enverus PascalCase keys and converts literal "NULL" strings to SQL NULL.
 
-~639,687 rows | nightly (scripts.run_daily raw load)
+~638,089 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -1331,7 +1331,7 @@ Maps raw upstream formation strings (Novi formation names or Enverus ENVInterval
 
 Every decided change class of the tag rule (Step 1 card rounds, Step 3 class A): (step, basin, vendor tag -> rule code, basis), accept/reject with the card count. A rule change is applied only in an accepted class; an undecided class queues for cards. Seeded from seeds/formation_tag_class.csv (scripts/tag_rule_seeds). sql/72.
 
-~0 rows | static reference
+~16 rows | static reference
 
 | column | type | description |
 |---|---|---|
@@ -1350,7 +1350,7 @@ Every decided change class of the tag rule (Step 1 card rounds, Step 3 class A):
 
 Wells whose depth Michael judged untrustworthy on a card (SUSPECT TVD, Q5): never judged and never a witness while the recorded depth and depth source stand; the exclusion lapses when either changes. sql/16 ignores them (the well keeps its vendor tag). Seeded from seeds/formation_tag_depth_exclusions.csv. sql/72.
 
-~0 rows | static reference
+~27 rows | static reference
 
 | column | type | description |
 |---|---|---|
@@ -1365,7 +1365,7 @@ Wells whose depth Michael judged untrustworthy on a card (SUSPECT TVD, Q5): neve
 
 Human-ratified per-well formation_blueox corrections (api10-keyed), seeded from seeds/formation_tag_overrides.csv. Overrides win over the crosswalk in curated.formation_blueox (source becomes ratified_override). Rows are decisions of record: the 2026-09 Delaware WCB consensus audit (98 wells, ratified well-by-well) and the 2026-10-28 BOX step-20a Midland Wolfcamp tag screen (336 wells: 93 carded well-by-well, 12 direct calls, 231 class-accepted = uncarded wells of a class MM accepted on a 7/10 card sample, note "class-accepted <class> k/n cards <date>"). Detectors propose, MM ratifies; nothing lands here automatically. Edit loop in sql/44 header.
 
-~845 rows | static reference
+~1,375 rows | static reference
 
 | column | type | description |
 |---|---|---|
@@ -1426,7 +1426,7 @@ Candidate pool for TVD-aware sub-bench inference: curated laterals in the splitt
 
 DSU x bench of the record sets holding a producing well of that bench that the set never read, with >= 30 % of its lateral inside the DSU (sql/74). The work list of the next regeneration. est_sticks is an ESTIMATE of what a regeneration would leave: the lower of (sticks - sticks_out) and (sticks - new_producers, not below 0), sticks_out = the sticks these new producers took out by status or crowding. Measured against a regeneration (docs/box_sticks/phase5b-2026-11-19, 156 DSU x bench per basin): total -7.3 % Delaware / +7.8 % Midland, exactly right on 58 % / 64 % of rows, mean absolute error 0.5 sticks. DSU x bench outside this list barely move in a regeneration (under 5 % change count).
 
-~6 rows | on demand | consumers: regeneration work list (sql/74): DSU x bench holding a new producer, with an ESTIMATED stick count; no reader yet
+~1 rows | on demand | consumers: regeneration work list (sql/74): DSU x bench holding a new producer, with an ESTIMATED stick count; no reader yet
 
 | column | type | description |
 |---|---|---|
@@ -1446,7 +1446,7 @@ DSU x bench of the record sets holding a producing well of that bench that the s
 
 Nightly status of every BOX stick of the RECORD box.location_set per basin (sql/74, etl/box_recon.py). Recomputed from scratch every night, never latched: a wrong match heals. Keyed on location_id = the app-facing stick_id. Only a PRODUCING well (first production date) takes a stick out of inventory; drilled-not-producing wells and permits only flag (decision 2026-11-18). A technical screen: no economics, no forecast. A stick is never moved, added or removed here; regeneration is periodic and explicit-go. NOTHING reads this table until gate 5 of docs/box_sticks_plan.md.
 
-~79,275 rows | on demand | consumers: nightly BOX sticks reconciliation (sql/74, etl/box_recon.py): status of every record stick; NO reader until gate 5 of docs/box_sticks_plan.md (shadow only)
+~74,658 rows | on demand | consumers: nightly BOX sticks reconciliation (sql/74, etl/box_recon.py): status of every record stick; NO reader until gate 5 of docs/box_sticks_plan.md (shadow only)
 
 | column | type | description |
 |---|---|---|
@@ -1474,7 +1474,7 @@ Nightly status of every BOX stick of the RECORD box.location_set per basin (sql/
 
 History of curated.box_location_status (sql/74): one row per location per night it changed (status, crowded flag, realizing well, or the record set under it). cause: first_run, well (a well changed it), set_change (a new record set: carried ids are re-judged, ids that stopped get new_status = stopped), rule_change (etl.box_recon.VERSION changed). Append-only.
 
-~160,655 rows | on demand | consumers: history of curated.box_location_status (sql/74): one row per location per night it changed; audit
+~250,757 rows | on demand | consumers: history of curated.box_location_status (sql/74): one row per location per night it changed; audit
 
 | column | type | description |
 |---|---|---|
@@ -1494,7 +1494,7 @@ History of curated.box_location_status (sql/74): one row per location per night 
 
 ### `curated.box_scout_locations` (view)
 
-Land team's BOX locations (sql/69 v5): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven's default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run's econ). geom = the stick, EPSG 4326 LineString. box_tier: validated or provisional (report apart). EUR = raw 50-yr technical integral. Econ is Steven's, display only (D13). Plain view: always current with the latest BOX record run and Steven's latest push.
+Land team's BOX locations (sql/69 v6): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven's default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run's econ). geom = the stick, EPSG 4326 LineString. box_tier: calibrated on a record of the December 2026 refresh (one calibration per bench, no tier); validated or provisional on earlier records (report apart). EUR = raw 50-yr technical integral. Econ is Steven's, display only (D13). Plain view: always current with the latest BOX record run and Steven's latest push.
 
 ~0 rows | n/a (plain view, always current) | reads: `box.forecast_run`, `box.pud_forecast`, `box.pud_forecast_stream`, `box_econ.box_pud_econ`, `curated.erebor_locations` | consumers: land team / analyst_ro QGIS: undrilled locations with a BOX record-run forecast, Steven's default-deck econ for that run where priced (blank until then), minimal columns (sql/69 v5)
 
@@ -1508,7 +1508,7 @@ Land team's BOX locations (sql/69 v5): one row per undrilled stick location that
 | `geom` | geometry | Stick linestring, EPSG 4326 (in QGIS: LineString / EPSG:4326). A U-turn stick is drawn with its turn, so the line is longer than lateral_ft. |
 | `lateral_ft` | double precision | Lateral length BOX forecast on, ft. |
 | `tvd_ft` | double precision | Landing TVD of the stick, ft: the BOX stick's own landing depth (same-bench producers first; the geologist's grids where well control is thin). |
-| `box_tier` | text | validated = bench passed BOX's out-of-time test; provisional = not yet (D105). Keep the two apart in any total. |
+| `box_tier` | text | calibrated = the record run carries one calibration per bench, measured on the bench's recent wells (refresh of December 2026; no tier). On earlier records: validated = bench passed BOX's out-of-time test; provisional = not yet (D105), kept apart in any total. |
 | `oil_eur_bbl` | double precision | BOX oil EUR, bbl (50-yr technical, no economic limit). |
 | `oil_eur_bbl_per_ft` | double precision | BOX oil EUR per lateral foot, bbl/ft. To total a group: SUM(oil_eur_bbl) / SUM(lateral_ft), not an average of this column. |
 | `gas_eur_mcf` | double precision | BOX gas EUR, mcf. |
@@ -1535,7 +1535,7 @@ Land team's BOX locations (sql/69 v5): one row per undrilled stick location that
 
 Per producing horizontal (api10): adjacent-bench development context at first production, for deal-intake v2 co-development-aware type-curve selection. Neighbor = any producing horizontal (any TVD-corrected formation_blueox bench, NULL -> '(unmapped)') whose stick is within 1,320 ft (geography) AND whose lateral covers >= 30% of the subject lateral when projected onto it (co-extent, not min-distance). Per neighbor bench (bench_context jsonb): counts of codev (|dfp| <= 180 d), parent (neighbor online > 180 d earlier) and child (> 180 d later) neighbors, min |dfp| days, median stick distance ft, median TVD delta ft (neighbor minus subject). Arrays codev_/parent_/child_benches list benches per relation; helper counts split same vs other bench. Constants (1,320 ft, 180 d, 30%) are baked; the runner asserts its config matches. Empty arrays on a scorable well = genuinely no neighbors (stack standalone); scorable=FALSE (no stick geometry) -> NULL context. Tiering into codev / stack_standalone / topfill_underfill is deal-specific and done by dealintake, not here. Nightly refresh. sql/47.
 
-~65,129 rows | nightly (etl.refresh, 7/16) | reads: `curated.formation_blueox`, `curated.formation_blueox_tvd`, `curated.wells` | consumers: deal-intake v2 co-development tiering (dealintake/select_wells.py); curated.dev_scenario (sql/50)
+~65,610 rows | nightly (etl.refresh, 7/16) | reads: `curated.formation_blueox`, `curated.formation_blueox_tvd`, `curated.wells` | consumers: deal-intake v2 co-development tiering (dealintake/select_wells.py); curated.dev_scenario (sql/50)
 
 | column | type | description |
 |---|---|---|
@@ -1589,7 +1589,7 @@ Per producing horizontal (api10; row set = curated.codev_context): vertical deve
 
 Enverus survey-derived lateral path (LateralLine WKT parsed to LINESTRING 4326), one row per api10 -- latest completion event that has a usable line (deliberately not latest-overall, so a newer completion row without a LateralLine cannot null out the well). Guards: literal-string 'NULL' sentinel rejected, LINESTRING% textual pre-filter, ST_NPoints >= 2, ST_IsValid, and geodesic length >= max(500 ft, 50% of the completion's laterallength_ft) -- Enverus occasionally ships valid-but-degenerate few-foot stubs that would displace the 4-point fallback. Built to fix u-turn/horseshoe sticks: the 4-point Novi SHL/LP/MP/BHL wellstick_geom in curated.wells degenerates when the lateral doubles back. Consumer: anduin header sync COALESCEs this over wells_enriched.wellstick_geom. Nightly refresh; standalone so sql/04 never rebuilds for stick-geometry work.
 
-~98,568 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
+~98,759 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
 
 | column | type | description |
 |---|---|---|
@@ -1600,7 +1600,7 @@ Enverus survey-derived lateral path (LateralLine WKT parsed to LINESTRING 4326),
 
 erebor display spine and the base of the land team's view (sql/69). Undrilled locations = the RECORD BOX stick set of each basin (category BOX; stick_id = box.location.location_id, 10,000,001 and up; one LineString per stick, a U-turn stick including its turn arc; tvd = the stick's landing TVD; recon_status = the nightly reconciliation of sql/74; a producing stick is not a row). Producing wells = curated.wells_enriched horizontals (category PDP; stick_id = -(api10)). Novi sticks are no longer here: see curated.intel_locations (sql/29). No Novi Intelligence relation is read (phase 7 item 2): the Novi-only columns (deplet_t, rqs, rqt, operator on BOX rows, NPV / PV / EUR / prices, the offset-support family) are kept for shape and are NULL; the only Novi input is a BOX stick's DSU name and id (raw_novi_intel.pads). UNIQUE(stick_id) enables CONCURRENTLY refresh; refreshed nightly; a quarterly Novi reload does not drop it.
 
-~140,111 rows | nightly (etl.refresh, 13/16) (also DROP+recreated by the quarterly intel reload) | reads: `box.location_set`, `box.location_stick`, `curated.box_location_status`, `curated.wells_enriched`, `raw_novi_intel.pads` | consumers: erebor map tiles, lasso selection, Highgrade population (the record BOX stick set + producing wells, with the nightly recon_status; BOX forecast values are joined at query time, NOT stored here); curated.box_scout_locations; land team direct GIS; narvi (producing wells only)
+~136,092 rows | nightly (etl.refresh, 13/16) (also DROP+recreated by the quarterly intel reload) | reads: `box.location_set`, `box.location_stick`, `curated.box_location_status`, `curated.wells_enriched`, `raw_novi_intel.pads` | consumers: erebor map tiles, lasso selection, Highgrade population (the record BOX stick set + producing wells, with the nightly recon_status; BOX forecast values are joined at query time, NOT stored here); curated.box_scout_locations; land team direct GIS; narvi (producing wells only)
 
 | column | type | description |
 |---|---|---|
@@ -1673,7 +1673,7 @@ Blue Ox standardized formation mapping, one row per curated.wells api10 (~90k ro
 
 TVD-sanity audit, one row per producing horizontal (api10): local 40-NN per-bench depth bands vs the assigned formation_blueox, flipping only gross depth outliers. Being retired (sql/72): never flips a human call, and is a pass-through (corrected FALSE) while ref.formation_tag_switch.use_rule is TRUE, the tag rule's Step 3 depth check having replaced it. Consumed by curated.wells_enriched. Refreshed nightly after producing_reference.
 
-~61,573 rows | nightly (etl.refresh, 6/16) | reads: `curated.producing_reference`, `ref.formation_tag_overrides`, `ref.formation_tag_switch`
+~62,058 rows | nightly (etl.refresh, 6/16) | reads: `curated.producing_reference`, `ref.formation_tag_overrides`, `ref.formation_tag_switch`
 
 | column | type | description |
 |---|---|---|
@@ -1698,7 +1698,7 @@ TVD-sanity audit, one row per producing horizontal (api10): local 40-NN per-benc
 
 Nightly tag-rule output, one row per judged producing horizontal (etl/tag_rule.py, replaced whole in one transaction behind the circuit breaker). applied_code is what sql/16 uses while the switch is on AND novi_raw / env_raw / tvd_ft / planned still equal the well's current inputs; otherwise the well keeps its vendor tag until the next run. Queue flags list what needs cards. sql/72.
 
-~56,537 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
+~57,834 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
 
 | column | type | description |
 |---|---|---|
@@ -1821,7 +1821,7 @@ Novi Intelligence forecast vs realized actuals, one row per Novi-blind producer 
 
 Novi Intelligence forecast accuracy per RETAINED vintage: one row per (report_version, api10, mop 1-24) over each vintage's own blind-producer population (first prod >= that vintage's per-basin recognition cliff, absent from its PDP class), read from raw_intel directly — superseded vintages keep accruing out-of-sample actuals after the curated views stop serving them. DIRECT TIER ONLY (co-extent BASE_CASE stick, sql/21 predicates, bench codes re-derived per vintage); tier=unmatched rows keep NULL forecasts; no proxy tier by design (the rep-stick SSOT is latest-vintage). Measurement conventions = sql/38 (cum-based errors, 30-day months, exclude is_latest_reported from aggregates, bias = mean pct error on the per-ft columns). sql/38 remains the live-vintage surface of record (erebor Accuracy tab). Refreshed nightly; DROP-CASCADEd by the quarterly reload's sql/20 rebuild and restored by apply_intel_forecast_accuracy. sql/43.
 
-~126,308 rows | nightly (etl.refresh, 15/16) (also DROP+recreated by the quarterly intel reload) | reads: `curated.bench_reference`, `curated.formation_blueox_tvd`, `curated.producing_reference`, `curated.production`, `raw_intel.production_forecast`, `raw_intel.stick_id_map`, `raw_intel.well_master`, `ref.formation_crosswalk` | consumers: vintage-over-vintage Novi calibration (superseded vintages vs accrued actuals)
+~132,460 rows | nightly (etl.refresh, 15/16) (also DROP+recreated by the quarterly intel reload) | reads: `curated.bench_reference`, `curated.formation_blueox_tvd`, `curated.producing_reference`, `curated.production`, `raw_intel.production_forecast`, `raw_intel.stick_id_map`, `raw_intel.well_master`, `ref.formation_crosswalk` | consumers: vintage-over-vintage Novi calibration (superseded vintages vs accrued actuals)
 
 | column | type | description |
 |---|---|---|
@@ -2007,7 +2007,7 @@ Padded Novi Intelligence sticks (latest vintage, PUD + RES with geometry) mapped
 
 Producing curated wells (first_production_date NOT NULL, delaware/midland, mapped bench), one row per api10, pre-buffered into a +/-150 ft corridor and GiST-indexed. The spatial system of record for PUD reconciliation (curated.reconciled_inventory) and the sql/23 TVD audit: realized = co-extent overlap in-corridor, same bench, TVD-guarded. Refreshed nightly by etl.refresh / curated.refresh_all().
 
-~61,522 rows | nightly (etl.refresh, 5/16) | reads: `curated.formation_blueox`, `curated.wells`
+~61,948 rows | nightly (etl.refresh, 5/16) | reads: `curated.formation_blueox`, `curated.wells`
 
 | column | type | description |
 |---|---|---|
@@ -2026,7 +2026,7 @@ Producing curated wells (first_production_date NOT NULL, delaware/midland, mappe
 
 Well-month production actuals from raw_novi.WellMonths (soft-deleted rows excluded), ~5M rows. Grain: one row per well-month; key (api10, prod_year, prod_month). Refreshed nightly by etl.refresh via curated.refresh_all(), per-view with settle().
 
-~5,268,065 rows | nightly (etl.refresh, 8/16) | reads: `raw_novi.WellMonths`
+~5,296,780 rows | nightly (etl.refresh, 8/16) | reads: `raw_novi.WellMonths`
 
 | column | type | description |
 |---|---|---|
@@ -2110,7 +2110,7 @@ Regular VIEW (no storage, always fresh): production_normalized actuals UNION ALL
 
 Novi ML P50 forecast tail (raw_novi.ForecastWellMonths, IsForecasted=TRUE, ~17M rows) JOINed to curated.wells and normalized per 1,000 ft; column-identical to production_normalized for clean UNION. Key (api10, prod_year, prod_month); MoP 1-600. Nightly refresh is gated on ForecastWellMonths source change and runs LAST.
 
-~17,239,056 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
+~17,306,708 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
 
 | column | type | description |
 |---|---|---|
@@ -2157,7 +2157,7 @@ Novi ML P50 forecast tail (raw_novi.ForecastWellMonths, IsForecasted=TRUE, ~17M 
 
 Actuals well-months: curated.production INNER JOIN curated.wells, adding BOE (oil + gas/6) and per-1,000-ft normalized rates plus cohort keys. Grain well-month; key (api10, prod_year, prod_month); MoP filtered 1-600. Refreshed nightly by etl.refresh after wells and production.
 
-~5,251,085 rows | nightly (etl.refresh, 10/16) | reads: `curated.production`, `curated.wells` | consumers: anduin type-curve fitting
+~5,307,841 rows | nightly (etl.refresh, 10/16) | reads: `curated.production`, `curated.wells` | consumers: anduin type-curve fitting
 
 | column | type | description |
 |---|---|---|
@@ -2219,11 +2219,19 @@ Every Novi stick (PUD = BASE_CASE and RES = EMERGING; D117, sql/68 supersedes sq
 | `status` | text | Reconciliation status (any Novi stick, D117; remaining_pud is the legacy label for unrealized): remaining_pud + conflict = the DRILLABLE remaining inventory; realized_drift (drilled since the Novi vintage) and realized_phantom (already drilled before it) are NOT drillable. The reverse pass (producers Novi missed, formerly curated.net_new_pdp) is retired. |
 | `category` | text | Novi's tag of the stick (PUD = BASE_CASE, RES = EMERGING), for audit splits only. D117: BOX and the apps do not key on it. |
 
+### `curated.t` (table)
+
+~0 rows | on demand
+
+| column | type | description |
+|---|---|---|
+| `id` | integer |  |
+
 ### `curated.type_curve_cohorts` (materialized view)
 
 Pre-aggregated type-curve cohorts over production_normalized: one row per (state_code, county_code, formation, completion_vintage_bucket, months_on_production), MoP 1-240. SPE percentile orientation (P10 = HIGH case, P90 = LOW; flipped 2026-07-10). Nightly etl.refresh.
 
-~188,644 rows | nightly (etl.refresh, 11/16) | reads: `curated.production_normalized` | consumers: legacy delaware_basin_eval
+~190,155 rows | nightly (etl.refresh, 11/16) | reads: `curated.production_normalized` | consumers: legacy delaware_basin_eval
 
 | column | type | description |
 |---|---|---|
@@ -2255,7 +2263,7 @@ Pre-aggregated type-curve cohorts over production_normalized: one row per (state
 
 Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels: insufficient (<6 usable months) / measured (prop_share>=0.9 OR cv>=0.15) / calculated (prop_share<=0.1 AND cv<0.05) / indeterminate. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.
 
-~66,315 rows | nightly (etl.refresh, 9/16) | reads: `curated.production` | consumers: anduin water-stream provenance badge/filter (planned)
+~66,807 rows | nightly (etl.refresh, 9/16) | reads: `curated.production` | consumers: anduin water-stream provenance badge/filter (planned)
 
 | column | type | description |
 |---|---|---|
@@ -2272,7 +2280,7 @@ Per-well water-stream provenance: measured vs vendor-calculated water, one row p
 
 One row per surveyed well (api10, Permian-wide): the lateral's TVD path from raw_novi.DirectionalSurveys — heel / mid / toe TVD, station TVD p10/p50/p90 and range, KB elevation, and the station path as a LINESTRING Z (lon, lat, TVD ft). Lateral span = perforation top -> bottom when Novi ships both (lateral_basis perfs), else landing point -> bottom hole (lp_bhl). Source-faithful: planned surveys (wells_enriched.directional_survey_is_planned) carry the PLAN and stay rule-15 suspect — join the flag downstream. Nightly, gated on DirectionalSurveys loads. sql/64.
 
-~72,756 rows | nightly (etl.refresh, 3/16) — refresh gated on source change | reads: `raw_novi.DirectionalSurveys` | consumers: BOX tops-vs-tag QC (box/tops_qc.py): station-level grid sampling, KB datum check
+~73,318 rows | nightly (etl.refresh, 3/16) — refresh gated on source change | reads: `raw_novi.DirectionalSurveys` | consumers: BOX tops-vs-tag QC (box/tops_qc.py): station-level grid sampling, KB datum check
 
 | column | type | description |
 |---|---|---|
@@ -2313,7 +2321,7 @@ One row per surveyed well (api10, Permian-wide): the lateral's TVD path from raw
 
 One row per wellbore, keyed api10 (unique). Novi Wells + WellDetails + WellSpacing LEFT JOINed to the latest Enverus completion event via LEFT(api14, 10) = api10; per-column source precedence is Novi preferred, Enverus fallback unless noted. Permian-wide (~90k rows). Refreshed nightly by etl.refresh / curated.refresh_all() after the vendor loads.
 
-~96,398 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
+~96,746 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
 
 | column | type | description |
 |---|---|---|
@@ -2782,9 +2790,9 @@ Boundary of a generated extent split by the walked step-2 ring segment whose sec
 
 ### `box.forecast_run` (table)
 
-BOX production runs (step 7, D58/D59/D62/D63/D69): the frozen analog workup box_v2_wf at code_sha, blueox-boxfit @ engine_sha, deal-intake config version, Novi report_version, actuals through data_through. haircut = D62 walk-forward factors per stream per horizon (cum-12/24/36/48, pooled over every cutoff 2019-2024, tuning + holdout; linear between horizons, cum-48 held flat to month 600, so EUR scales by the cum-48 factor). calendar_factor = F(k) PUBLISHED, NOT APPLIED (D63: volumes are uptime-free; Steven keeps his downtime factor). disclosure = the measured hindcast bias by horizon (D59 condition 3) and the radius-class package ranges (D69) every workup states. Exactly one is_record run. See sql/60.
+BOX production runs, one record per basin (is_record; D130). code_sha / engine_sha / dealintake_config / report_version (the DSU polygon vintage for a run on BOX sticks) / data_through say what it was built from. REFRESH RUNS (December 2026 on, sql/83; disclosure carries method_26 + calibration_26): forecast = analog cohort P50 x lateral x proximity x one calibration per bench; haircut reads "none" with factors 1; disclosure -> calibration_26 = the factor per bench and stream with what it was measured on, calendar_factor_paired_26 = the F(k) of the folds it was measured with (quote the two together), store_26 = the files, stick set, density step and status the run was stored from. EARLIER RUNS (D58 / D59 / D62 / D69): haircut = D62 walk-forward factors per stream and horizon, disclosure = hindcast_bias + radius_ranges. calendar_factor = F(k) PUBLISHED, NOT APPLIED on every run (D63: volumes are uptime-free). See sql/60, sql/70, sql/83.
 
-~2 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX production run provenance + D62 haircut / D63 F(k) / D69 disclosure; one record run per basin (D130, sql/70); erebor reads the request basin's is_record run everywhere (map, selection, Highgrade, workup); anduin BOX toggle
+~2 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX production run provenance; one record run per basin (D130, sql/70). Refresh runs (sql/83): method_26 + calibration_26 + paired F(k) in disclosure; earlier runs: D62 haircut / D69 disclosure. erebor reads the request basin's record
 
 | column | type | description |
 |---|---|---|
@@ -2813,7 +2821,7 @@ BOX production runs (step 7, D58/D59/D62/D63/D69): the frozen analog workup box_
 
 BOX location ids (plan step 7, D67): one row per drillable location, outliving Novi stick ids (which do not carry across vintages). geom / lateral_ft = the stick as last seen; formation_blueox is part of identity (a re-benched stick becomes a new location). box_econ (Steven) keys on location_id. See sql/60.
 
-~337,742 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX location ids (plan step 7, D67): key for box.pud_forecast and Steven's box_econ (step 7d); since sql/73 also our own generated sticks (source = 'box_sticks')
+~347,230 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX location ids (plan step 7, D67): key for box.pud_forecast and Steven's box_econ (step 7d); since sql/73 also our own generated sticks (source = 'box_sticks')
 
 | column | type | description |
 |---|---|---|
@@ -2837,7 +2845,7 @@ BOX location ids (plan step 7, D67): one row per drillable location, outliving N
 
 The named analog wells behind each covered location (the workup's provenance, D54): rank in selection order, distance (ellipse distance on a strike search), lateral, first production, transfer = carried by the short-history transfer. See sql/60.
 
-~1,053,730 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX workup provenance (D54): per-pad workup pages (step 7c), erebor pad workup (named analogs)
+~2,109,208 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX workup provenance (D54): per-pad workup pages (step 7c), erebor pad workup (named analogs)
 
 | column | type | description |
 |---|---|---|
@@ -2853,9 +2861,9 @@ The named analog wells behind each covered location (the workup's provenance, D5
 
 ### `box.location_set` (table)
 
-BOX sticks generation runs (docs/box_sticks_plan.md phase 4): one row per basin per run of box.sticks. is_record = the set downstream reads (at most one per basin). inputs = what was read and its digests; cfg = every threshold; backtest = the bars as written with each verdict, failures included. A set is rebuilt exactly from box.location_set_dsu / _bench / _well + the DSU polygons of dsu_vintage; read the float8 columns with SET extra_float_digits = 1 (the Supabase pooler default of 0 returns 15 digits, not the stored value).
+BOX sticks generation runs: one row per basin per run of box.sticks. is_record = the set downstream reads (at most one per basin). inputs = what was read and its digests; cfg = every threshold; backtest = the bars as written with each verdict, failures included. A set stored with a density step (December 2026 on, sql/83): counts -> candidates = what the generator placed, counts -> sticks = the survivors stored in box.location_stick, the dropped candidates in box.location_set_dropped with the step's log in box.location_set_density. A set is rebuilt exactly from box.location_set_dsu / _bench / _well + the DSU polygons of dsu_vintage (stored sticks + dropped candidates); read the float8 columns with SET extra_float_digits = 1 (the Supabase pooler default of 0 returns 15 digits, not the stored value).
 
-~0 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generation runs (sql/73): scripts.box_sticks_run store; one record set per basin. Read by the nightly reconciliation (etl/box_recon.py, sql/74) once that is applied; no app reads it before phases 6-7
+~8 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generation runs (sql/73): scripts.box_sticks_run store; one record set per basin. Read by the nightly reconciliation (etl/box_recon.py, sql/74) once that is applied; no app reads it before phases 6-7
 
 | column | type | description |
 |---|---|---|
@@ -2884,7 +2892,7 @@ BOX sticks generation runs (docs/box_sticks_plan.md phase 4): one row per basin 
 
 Per set and DSU x bench: what the generator was given (depth before stack reconciliation, rung, anchors, expected error, spacing basis) and what it did (no_row_reason, target TVD after reconciliation, rows culled by reason, sticks). A bench with no stick is a row here with its reason, never an absence. tvd_err_* on a direct rung is the reported hold-out; the reconciliation does not use it. See sql/73.
 
-~49,554 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input + outcome per DSU x bench (sql/73): why a bench has no stick; scripts.box_sticks_run
+~99,108 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input + outcome per DSU x bench (sql/73): why a bench has no stick; scripts.box_sticks_run
 
 | column | type | description |
 |---|---|---|
@@ -2913,11 +2921,57 @@ Per set and DSU x bench: what the generator was given (depth before stack reconc
 | `rows_culled` | jsonb |  |
 | `sticks` | integer |  |
 
+### `box.location_set_density` (table)
+
+The density step of a record stick set (box/sticks/density_step.py, sql/83; rules settled 2026-12-16): one row per bench row that gave way in an over-dense window of a DSU, in order, with the window that decided it. put_back = a later drop made it unnecessary and the row is in the set. Windows, caps and tolerance are flow_unit_3's. Oil EUR per ft and offset wells decide; no economics, no tier.
+
+~986 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Density step of a record stick set (sql/83): the bench rows that gave way per DSU, in order, with the window that decided it; review + deal work
+
+| column | type | description |
+|---|---|---|
+| `set_id` | bigint |  |
+| `pad_id` | bigint |  |
+| `step_no` | integer |  |
+| `formation_blueox` | text |  |
+| `why` | text |  |
+| `window_benches` | text |  |
+| `top_tvd_ft` | double precision |  |
+| `laterals` | integer |  |
+| `per_section` | double precision |  |
+| `cap_per_section` | double precision |  |
+| `laterals_over` | double precision |  |
+| `oil_eur_ft` | double precision |  |
+| `wells_5mi` | integer |  |
+| `put_back` | boolean |  |
+| `sticks_dropped` | integer |  |
+
+### `box.location_set_dropped` (table)
+
+Candidates the generator placed and the density step dropped (sql/83). NOT sticks of the set: no box.location_stick row, no new box.location, no forecast in the record run, and nothing downstream reads this table as inventory. Kept so a DSU regenerates exactly (stored sticks + these) and a reviewer can see what gave way. prev_location_id = the location it was in the previous record set (that location stops).
+
+~3,677 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Candidates the density step dropped (sql/83): NOT sticks and never inventory; kept so a DSU regenerates exactly and a reviewer sees what gave way
+
+| column | type | description |
+|---|---|---|
+| `set_id` | bigint |  |
+| `pad_id` | bigint |  |
+| `formation_blueox` | text |  |
+| `slot_no` | integer |  |
+| `well_name` | text |  |
+| `prev_location_id` | bigint |  |
+| `n_legs` | smallint |  |
+| `completed_lateral_ft` | double precision |  |
+| `target_tvd_ft` | double precision |  |
+| `legs_geom` | geometry(MultiLineString,4326) |  |
+| `oil_eur` | double precision |  |
+| `gas_eur` | double precision |  |
+| `detail` | jsonb |  |
+
 ### `box.location_set_dsu` (table)
 
 Per set and DSU: the azimuth the rows were laid on and its basis, the WCA class, the well type, and the wells the generator read (well_api10 / well_member, parallel arrays). With box.location_set_bench and box.location_set_well it is the generator's exact input. See sql/73.
 
-~9,457 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input per DSU (sql/73): scripts.box_sticks_run regenerates a stored set from it
+~18,914 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input per DSU (sql/73): scripts.box_sticks_run regenerates a stored set from it
 
 | column | type | description |
 |---|---|---|
@@ -2944,7 +2998,7 @@ Per set and DSU: the azimuth the rows were laid on and its basis, the WCA class,
 
 Per set: every existing well the generator read (producers at any age + spud / DUC / completed), with the tag and the depth evidence used at the pull. depth_ft NULL = no depth evidence (planned survey, permit-round depth, screened out); such a well still pins rows. See sql/73.
 
-~63,879 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input per well (sql/73): tag and depth evidence at the pull; scripts.box_sticks_run
+~128,306 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks generator input per well (sql/73): tag and depth evidence at the pull; scripts.box_sticks_run
 
 | column | type | description |
 |---|---|---|
@@ -2976,7 +3030,7 @@ Quarterly crosswalk: the Novi stick (report_version, stick_id) a BOX location wa
 
 BOX sticks as generated, one row per (set, location): the stick of box.location.location_id in that generation run. App-facing stick_id = location_id (positive, >= 10,000,001). legs_geom = producing legs heel to toe; turn_geom = the non-producing arc of a U-turn. completed_lateral_ft = sum of legs (the EUR driver, D56); drilled_lateral_ft adds the turn. azimuth_deg is a TRUE axial bearing in [0,180), azimuth_grid_deg the UTM 13N grid bearing the rows were laid on; gunbarrel_x_ft follows sign rule v2 with the DSU centroid as origin. The generator does not forecast and holds no economics. Rows of different benches are never tested against each other: sticks are what is possible per bench, so counts in developed DSUs overstate practical inventory. See sql/73.
 
-~79,595 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks as generated, per set (sql/73): the future source of undrilled locations for BOX forecasts and the apps (plan phases 6-7); no reader yet
+~153,313 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX sticks as generated, per set (sql/73): the future source of undrilled locations for BOX forecasts and the apps (plan phases 6-7); no reader yet
 
 | column | type | description |
 |---|---|---|
@@ -3025,7 +3079,7 @@ BOX sticks as generated, one row per (set, location): the stick of box.location.
 
 Named analogs behind each location's WATER (sql/62, D107): same-bench wells whose water is MEASURED (sql/41 measured; NM unless insufficient; seller VDR daily water), selected with box_v2's first-ring rules on circles over 5 / 7.5 / 10 / 15 / 20 mi then 30 / 40 / 50 mi until 10 eligible. water_label = the label used; a calculated-fallback cohort (fewer than 3 measured at 50 mi) lists its non-measured wells and the stream row's params say so. Different from box.location_analog (the oil / gas cohort).
 
-~1,151,734 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX water workup provenance (D107, sql/62): named measured-water analogs per location; Steven
+~2,249,879 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX water workup provenance (D107, sql/62): named measured-water analogs per location; Steven
 
 | column | type | description |
 |---|---|---|
@@ -3041,9 +3095,9 @@ Named analogs behind each location's WATER (sql/62, D107): same-bench wells whos
 
 ### `box.pud_forecast` (table)
 
-One row per (run, location) for the whole D67 universe: Novi PUD category (no RES), reconciled remaining_pud / conflict / not_reconciled, on every box.bench_scope bench. coverage: covered (in-scope bench pool, VALIDATED, >= 50 % of the stick inside the record extent, analogs found); covered_provisional (same, on a bench_scope.validation = provisional bench - forecast with disclosed in-sample bias, never out-of-time validated, D105 / sql/63); not_covered_emerging (bench out of scope, D2); not_covered_wcxy (D61); not_covered_unvalidated (in-scope bench the frozen spec was not accepted on, D60); not_covered_outside_extent (D1); not_covered_no_analogs (fewer than 3 analogs at the 20-mi cap - reported, never hidden); not_covered_no_precedent (a searched in-extent PUD whose PDP-proximity configuration has no drilled precedent, D114 / sql/65 - search provenance kept, no forecast). Not-covered rows carry no forecast and no volumes. Filter coverage = 'covered' for validated forecasts only; IN (covered, covered_provisional) for every forecast. See sql/60, sql/63, sql/65.
+One row per (run, location). A run on BOX sticks (since 2026-11-24): every non-producing stick of the record stick set it was stored on; recon_status = the stick's status at the store (open / permitted / pending / conflict / crowded). coverage: covered = carries a forecast; covered_provisional = the same on a provisional bench (D105) - ONLY on runs before the December 2026 refresh, which retired the tier (a refresh run stores every forecast as covered); not_covered_no_precedent = searched, but its proximity configuration has no drilled precedent near it (search provenance kept, no forecast); not_covered_conflict = the stick is conflict or crowded (not drillable); not_covered_no_analogs = fewer than 3 analogs. The remaining classes (emerging, wcxy, unvalidated, outside_extent) belong to runs on Novi sticks. Not-covered rows carry no forecast and no volumes. Every forecast: coverage IN (covered, covered_provisional). See sql/60, sql/63, sql/65, sql/71, sql/79, sql/83.
 
-~79,116 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX coverage-classed PUD forecasts (step 7): erebor map / selection / Highgrade coverage class per location (not covered = a class, never a zero); Steven
+~153,638 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX coverage-classed PUD forecasts (step 7): erebor map / selection / Highgrade coverage class per location (not covered = a class, never a zero); Steven
 
 | column | type | description |
 |---|---|---|
@@ -3072,9 +3126,9 @@ One row per (run, location) for the whole D67 universe: Novi PUD category (no RE
 
 ### `box.pud_forecast_month` (table)
 
-Derived monthly volumes per covered location x stream, months 1-600: exact per-month integrals (D39) of params x lateral_mult, times the D62 haircut interpolated by month. UPTIME-FREE (D63): apply F(k) from box.forecast_run.calendar_factor OR a downtime factor, never both. Sum of months = eur within 0.1 %. Regenerated from box.pud_forecast_stream. See sql/60.
+Monthly volumes per forecast location x stream, months 1-600: exact per-month integrals (D39) of params x lateral_mult, times the stream's multipliers (a refresh run: proximity x bench calibration, one flat factor on every month; earlier runs: the D62 haircut by month and the oil proximity factor). UPTIME-FREE (D63): apply F(k) OR a downtime factor, never both. Sum of months = eur within 0.1 %. See sql/60, sql/83.
 
-~123,542,936 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX monthly volumes, uptime-free (D63): Steven's econ (box_econ, step 7d); erebor AOI BOX profile (mean per 1,000 ft + sum)
+~244,979,408 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX monthly volumes, uptime-free (D63): Steven's econ (box_econ, step 7d); erebor AOI BOX profile (mean per 1,000 ft + sum)
 
 | column | type | description |
 |---|---|---|
@@ -3086,9 +3140,9 @@ Derived monthly volumes per covered location x stream, months 1-600: exact per-m
 
 ### `box.pud_forecast_stream` (table)
 
-Per (run, covered location, stream): the fitted P50 per-1,000-ft curve params (oil, gas) or the WOR ratio (water, D107: ln WOR = alpha + beta * cum oil per 1,000 ft, applied to the RAW box_v2 oil months, D108), lateral multiplier, haircut (water: none), EUR raw / delivered / per 1,000 ft, cum-12 / 24. tier = the stream's own acceptance tier (water; sql/62). Water entered with sql/62 (D72 retired at gate 12b). See sql/60, sql/63.
+Per (run, forecast location, stream): params = the analog cohort P50 curve per 1,000 ft (oil, gas; Di NOMINAL per year) or the WOR ratio (water, D107, on the raw cohort x lateral oil, D108); lateral_mult; and the EUR as the product it is: eur = eur_raw x eur_haircut x prox_factor x calibration. A refresh run (December 2026 on) stores eur_haircut = 1 and carries the bench calibration; earlier runs carry the walk-forward haircut and calibration = 1. eur_per_kft, cum12, cum24 are delivered values, uptime-free. tier = the WATER stream's own tier (D110). See sql/60, sql/62, sql/65, sql/83.
 
-~207,855 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX per-stream EUR + analog P50 params (step 7): erebor map tiles / selection / Highgrade EUR and EUR/ft, Blue Ox drop overlay; Steven
+~408,642 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX per-stream EUR + analog P50 params (step 7): erebor map tiles / selection / Highgrade EUR and EUR/ft, Blue Ox drop overlay; Steven
 
 | column | type | description |
 |---|---|---|
@@ -3097,21 +3151,22 @@ Per (run, covered location, stream): the fitted P50 per-1,000-ft curve params (o
 | `stream` | text |  |
 | `params` | jsonb |  |
 | `lateral_mult` | double precision |  |
-| `eur_haircut` | double precision |  |
+| `eur_haircut` | double precision | Walk-forward EUR haircut of the stream (D62 / D92; eur_raw x eur_haircut). 1 on a refresh run (December 2026 on: no haircut; the bench calibration column carries the adjustment) and on streams that never had one (water; D97 / D122 groups). |
 | `eur_raw` | double precision |  |
 | `eur` | double precision |  |
 | `eur_per_kft` | double precision |  |
 | `cum12` | double precision |  |
 | `cum24` | double precision |  |
 | `coverage` | text |  |
-| `tier` | text | Acceptance tier of THIS stream (sql/62). Water (D107-D110): validated where its group passed the D109 rule (WCA, BS2_S on run 10), else provisional; never above the location's coverage tier. NULL on oil / gas rows: their tier is pud_forecast.coverage (covered = validated, covered_provisional = provisional, D105). |
-| `prox_factor` | double precision | Oil multiplier of the PDP-proximity layer (1 on gas / water). D113 runs (11-25): the table factor, <= 1 (1 = as-is). D150 runs (step 23 on): level x F_rule on every forecast location, level = the basin's fitted unexposed level (Delaware 1.046, Midland 1.067), so an unexposed location carries the level (> 1). eur = eur_raw x eur_haircut x prox_factor. See sql/65, sql/71. |
+| `tier` | text | Acceptance tier of the WATER stream (sql/62, D107-D110): validated where its group passed the D109 rule, else provisional. NULL on oil / gas rows. Runs before the December 2026 refresh: an oil / gas tier is pud_forecast.coverage (covered = validated, covered_provisional = provisional, D105). Refresh runs have no oil / gas tier: one calibration per bench (column calibration). |
+| `prox_factor` | double precision | Multiplier of the PDP-proximity layer. D113 runs (11-25): oil only, the table factor <= 1. D150 runs (step 23, runs 30-38): oil only, level x F_rule. Refresh runs (sql/83): F_rule with NO level on oil; on gas F_rule ^ 0.5 in the Delaware and 1 in the Midland; 1 on water. eur = eur_raw x eur_haircut x prox_factor x calibration. See sql/65, sql/71, sql/83. |
+| `calibration` | double precision | Bench calibration of the stream (sql/83, refresh of December 2026): recent wells' actual / (cohort x lateral x F(k) x proximity), one flat multiplier on every month; per basin, bench and stream in box.forecast_run.disclosure -> calibration_26. 1 on water and on every run before the refresh. eur = eur_raw x eur_haircut x prox_factor x calibration. |
 
 ### `box.pud_proximity` (table)
 
 D112-D116 (study docs/box/prox-2026-10-19): one row per forecast-universe PUD of a run that measured PDP proximity. Parents = existing producing horizontals >= 12 months on production at the run's data date, >= 30 % alongside the PUD stick, inside the class envelope (same pool 1,400 ft hz; topfill 800 ft vt / 1,400 ft hz; underfill 500 ft vt / 1,400 ft hz); no shielding exemption; permit-round producer TVDs counted and flagged. outcome: as_is_unexposed / as_is_single_parent (BOX as-is, factor 1); haircut (multi-parent with drilled precedent: oil x factor, label validated_with_exception - the pre-registered walk-forward failed as written, multi-parent cells held within +-5 %, to be confirmed on the 2026 prospective cohort); no_forecast_precedent (< 30 drilled multi-parent wells of the bench pair) and no_forecast_package (factor <= 0.80 and < 30 drilled packages) -> coverage not_covered_no_precedent. factor = what the configuration's cum-24 table gives (stored on no-forecast rows too). table_ref = sha256 of the haircut table + the pre-registration commit. See sql/65.
 
-~78,685 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX PDP-proximity configuration / haircut / precedent per PUD (D112-D116, sql/65): erebor proximity filter + tiles + pad workup; Steven
+~152,967 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX PDP-proximity configuration / haircut / precedent per PUD (D112-D116, sql/65): erebor proximity filter + tiles + pad workup; Steven
 
 | column | type | description |
 |---|---|---|
@@ -3136,12 +3191,17 @@ D112-D116 (study docs/box/prox-2026-10-19): one row per forecast-universe PUD of
 | `n_permit_parents` | smallint |  |
 | `n_recent_producers` | smallint |  |
 | `table_ref` | text |  |
+| `far_parents_only` | boolean | Refresh runs (sql/83): TRUE = the precedent / package / pattern / spacing gate would have refused this stick for producers farther than the near envelope only; it is forecast (Michael 2026-12-17). NULL on earlier runs. |
+| `precedent` | text | Local drilled-precedent FLAG of the stick's setup (box/precedent_flag.py; sql/83): not_in_zone / tested (wells drilled into the same setup nearby: precedent_wells) / untested_here. A flag only: it never changes a forecast or an outcome. zone_parents / zone_side = the setup read. |
+| `precedent_wells` | integer |  |
+| `zone_parents` | integer |  |
+| `zone_side` | text |  |
 
 ### `box.pud_proximity_parent` (table)
 
 The named parents behind box.pud_proximity: one row per counted parent (class, bench, vertical / horizontal gap ft, signed offset ft + = left of the PUD stick's heading, share of the PUD stick alongside, age at the data date, permit-round TVD flag). See sql/65.
 
-~294,466 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX PDP-proximity provenance (sql/65): named depleted parents per PUD; erebor pad workup
+~592,421 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX PDP-proximity provenance (sql/65): named depleted parents per PUD; erebor pad workup
 
 | column | type | description |
 |---|---|---|
@@ -3214,9 +3274,9 @@ BOX sticks flow-unit screen, one scoring run per basin (sql/81; scripts.box_stic
 
 ### `box.stick_screen_record` (view)
 
-The flagged sticks of the record screens (one per basin) with their window (sql/81): what erebor, narvi and deal-intake read. Join on (set_id, location_id); a stick with no row is not flagged.
+The flagged sticks of the record flow-unit screens with their window (sql/81). EMPTY since 2026-12-23: the record stick sets of the December 2026 refresh hold only the bench rows that survive the density step (box.location_set_density / _dropped, sql/83), so no screen is stored on them and nothing is flagged; the screens of the earlier sets are kept in box.stick_screen with is_record false. Join on (set_id, location_id); a stick with no row is not flagged.
 
-~0 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | reads: `box.stick_screen`, `box.stick_screen_stick`, `box.stick_screen_window` | consumers: Flow-unit screen as apps read it (sql/81): flagged sticks of the record screens with their window; deal-intake, erebor and narvi (consumers not built yet)
+~0 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | reads: `box.stick_screen`, `box.stick_screen_stick`, `box.stick_screen_window` | consumers: Flow-unit screen as apps read it (sql/81): EMPTY since the December 2026 refresh (density runs before the record; no screen on the record sets); deal-intake, erebor and narvi still join it
 
 | column | type | description |
 |---|---|---|
@@ -3244,7 +3304,7 @@ The flagged sticks of the record screens (one per basin) with their window (sql/
 
 One flagged stick of a screen (sql/81). A stick not listed is not flagged. A U-turn stick is flagged whole. Flagged sticks still count as inventory and keep their forecast and econ rows: apply the flag only to sticks that count as inventory in curated.box_location_status.
 
-~0 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Flow-unit screen, one flagged stick (sql/81): a stick not listed is not flagged; flagged sticks still count as inventory
+~4,237 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Flow-unit screen, one flagged stick (sql/81): a stick not listed is not flagged; flagged sticks still count as inventory
 
 | column | type | description |
 |---|---|---|
@@ -3258,7 +3318,7 @@ One flagged stick of a screen (sql/81). A stick not listed is not flagged. A U-t
 
 One flagged window of a DSU (sql/81): its benches, the laterals planned and drilled in it per 5,280 ft of developed width, the cap read from drilled DSUs nearby, and the bench row that gives way. Densities are laterals per section of DEVELOPED width, a U-turn = 2 laterals.
 
-~0 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Flow-unit screen, one flagged 300 ft window per DSU (sql/81): the density arithmetic, the bench row that gives way, the alternate row
+~1,143 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: Flow-unit screen, one flagged 300 ft window per DSU (sql/81): the density arithmetic, the bench row that gives way, the alternate row
 
 | column | type | description |
 |---|---|---|
@@ -3360,7 +3420,7 @@ SUPERSEDED (D54/D57/D66, 2026-10-14): record of the retired area-curve + factor-
 
 Steven's economics on BOX forecasts (contract table, plan step 7d; D13 display-only, never flows back). One row per (box.forecast_run, box.location, deck, assumption set); only covered locations of a run can be priced; a priced run cannot be deleted. Metric names and provenance mirror his sandbox box_econ.pud_econ (schema_version 1.0.0). downtime_basis states which downtime treatment priced the uptime-free BOX volumes (D63 / D81: his own factor or BOX's published F(k), never both). oil_eur / gas_eur / ll_ft = what he priced, echoed for the tie-out view. A screen like Novi's NPV columns, not authoritative economics inside this stack. See sql/61.
 
-~1,042,029 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches) | consumers: Steven's econ on BOX locations (contract, sql/61): erebor map / selection / Highgrade econ screen, record run + one deck, with provenance (display only, D13); never read by box
+~1,037,288 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches) | consumers: Steven's econ on BOX locations (contract, sql/61): erebor map / selection / Highgrade econ screen, record run + one deck, with provenance (display only, D13); never read by box
 
 | column | type | description |
 |---|---|---|
@@ -3409,6 +3469,57 @@ Steven's economics on BOX forecasts (contract table, plan step 7d; D13 display-o
 | `u_turn` | boolean |  |
 | `operator` | text |  |
 | `drilled_lateral_ft` | double precision |  |
+| `drill_capex_mm` | double precision |  |
+| `completion_capex_mm` | double precision |  |
+| `facility_capex_mm` | double precision |  |
+| `pad_wells` | integer |  |
+
+### `box_econ.box_pud_econ_full` (view)
+
+~0 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches) | reads: `box_econ.box_pud_econ`, `box_econ.box_pud_econ_attrs`
+
+| column | type | description |
+|---|---|---|
+| `run_id` | bigint |  |
+| `location_id` | bigint |  |
+| `coverage` | text |  |
+| `deck_id` | text |  |
+| `assumption_set_id` | text |  |
+| `downtime_basis` | text |  |
+| `wti` | double precision |  |
+| `hh` | double precision |  |
+| `pv0_mm` | double precision |  |
+| `pv10_mm` | double precision |  |
+| `pv15_mm` | double precision |  |
+| `pv20_mm` | double precision |  |
+| `pv25_mm` | double precision |  |
+| `pv30_mm` | double precision |  |
+| `irr_pct` | double precision |  |
+| `roi` | double precision |  |
+| `payback_months` | double precision |  |
+| `capex_mm` | double precision |  |
+| `breakeven_wti_pv20` | double precision |  |
+| `breakeven_reason` | text |  |
+| `unpriced_reason` | text |  |
+| `oil_eur` | double precision |  |
+| `gas_eur` | double precision |  |
+| `ll_ft` | double precision |  |
+| `screen_pass` | boolean |  |
+| `rejection_step` | text |  |
+| `build_id` | text |  |
+| `schema_version` | text |  |
+| `git_sha` | text |  |
+| `built_at` | timestamp with time zone |  |
+| `pushed_at` | timestamp with time zone |  |
+| `pushed_by` | text |  |
+| `recon_status` | text |  |
+| `u_turn` | boolean |  |
+| `operator` | text |  |
+| `drilled_lateral_ft` | double precision |  |
+| `drill_capex_mm` | double precision |  |
+| `completion_capex_mm` | double precision |  |
+| `facility_capex_mm` | double precision |  |
+| `pad_wells` | integer |  |
 
 ### `box_econ.box_pud_econ_tie` (view)
 
@@ -3432,7 +3543,7 @@ Tie-out: the EUR Steven priced vs the BOX stream EUR of the same run + location 
 
 ### `box_econ.box_pud_runs` (table)
 
-~0 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches)
+~3 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches)
 
 | column | type | description |
 |---|---|---|
@@ -3645,7 +3756,7 @@ Tie-out: the EUR Steven priced vs the BOX stream EUR of the same run + location 
 
 Nightly BOX sticks reconciliation run log (etl/box_recon.py, sql/74): one row per run. status written = the status and stale tables were replaced; breaker = more than max(200, 1 %) of locations changed with the same record sets and rule version, so nothing was written; failed = the step errored and the previous tables stand. counts = per basin: sticks, each status, crowded, inventory.
 
-~0 rows | continuous (ETL bookkeeping) | consumers: nightly BOX sticks reconciliation run log + circuit breaker (etl/box_recon.py); shadow review (gate 5d)
+~26 rows | continuous (ETL bookkeeping) | consumers: nightly BOX sticks reconciliation run log + circuit breaker (etl/box_recon.py); shadow review (gate 5d)
 
 | column | type | description |
 |---|---|---|
@@ -3668,7 +3779,7 @@ Nightly BOX sticks reconciliation run log (etl/box_recon.py, sql/74): one row pe
 
 One row per ETL step run (source x table_name), written by etl/db.py log_etl_run: status running/success/failed, row counts, timings. Doubles as the incremental cursor for Enverus pulls (updateddate > last success) and the curated refresh gate.
 
-~3,569 rows | continuous (ETL bookkeeping)
+~3,989 rows | continuous (ETL bookkeeping)
 
 | column | type | description |
 |---|---|---|
