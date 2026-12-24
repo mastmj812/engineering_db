@@ -222,8 +222,10 @@ def main(argv: list[str] | None = None) -> int:
                                                   "by_bench": {b: {r.stream: {"Fk12_pair": float(r.Fk12_pair), "Fk24_pair": float(r.Fk24_pair), "calibration": float(r.calibration),
                                                                               "wells_12": int(r.n12), "wells_24": int(r.n24)} for r in g.itertuples()}
                                                                for b, g in fk.groupby("bench")}},
-                    "proximity": {"table_ref": table_ref, "decision": "D150 curve without its level (refresh 2026-12)", "gas_exponent": r26.GAS_PROX_EXPONENT[basin],
-                                  "counts": F["outcome"].value_counts().to_dict(), "refused": S.loc[S["cov"] == REFUSED, "outcome"].value_counts().to_dict(),
+                    "proximity": {"table_ref": table_ref, "decisions": "D150 curve without its level (refresh 2026-12)", "gas_exponent": r26.GAS_PROX_EXPONENT[basin],
+                                  "method": "oil x F_rule of the D150 curve, level not applied; gas x F_rule ^ gas_exponent; refusals stand only near a producer",
+                                  # every measured stick by outcome, forecast and refused alike (the shape erebor's proximity note reads)
+                                  "counts": S.loc[S["cov"] != CONFLICT, "outcome"].value_counts().to_dict(),
                                   "far_parent_refusals_forecast": int(F["far_parents_only"].astype(bool).sum()),
                                   "local_precedent_flag": F["precedent"].value_counts().to_dict()},
                     "store_26": {"build": B.as_posix(), "build_code_sha": run["code_sha"], "store_code_sha": code_sha, "files_sha256": digests,
