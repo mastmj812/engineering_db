@@ -99,3 +99,30 @@ def test_gate_21d_answers_are_in_the_frozen_definition():
 def test_gate_21d_record_matches_the_frozen_digest():
     g = json.loads(Path("docs/box/step21d-2026-11-03/GATE_21D.json").read_text(encoding="utf-8"))
     assert g["decision"] == "D152" and g["definition_digest"] == ps.DIGEST and len(g["frozen_sha"]) == 40
+
+
+# ---- amendment 1 (2026-12-23): the frozen definition stays as it is; the record-run check reads run 38's stored block
+
+
+def test_amendment_1_is_pinned_and_leaves_the_definition_alone():
+    assert ps.digest() == ps.DIGEST and ps.AMENDMENT_1["amends"]["definition_digest"] == ps.DIGEST
+    assert ps.amendment_digest() == ps.AMENDMENT_1_DIGEST, "AMENDMENT_1 changed after it was pinned"
+    for part in ("cohort", "method.base", "method.proximity", "verdict.consistency", "schedule"):
+        assert part in ps.AMENDMENT_1["unchanged"]
+
+
+def test_run_38s_stored_method_is_the_method_21d_tests():
+    from box import record23 as rc
+
+    block = ps.record_method_block()                      # raises if the committed copy is not the pinned one
+    assert rc.check_method(block) == []
+    assert ps.AMENDMENT_1["record_run_check"]["sha256"] == ps.RUN38_METHOD_SHA256 == ps.sha256_file(Path(__file__).resolve().parents[1] / ps.RUN38_METHOD)
+    assert sorted(block["haircut"]["MID_WCA_1"]["factor"]) == ["12", "24", "36", "48"]
+
+
+def test_the_refresh_record_is_what_the_amendment_says_it_is():
+    from box import refresh26 as r26
+
+    d = r26.diff_vs_21d()                                 # a refresh record does NOT pass the frozen check: hence the amendment
+    assert d and any("level" in x for x in d) and any("haircut" in x for x in d) and any("tier" in x for x in d)
+    assert not any("base." in x or "proximity.digest" in x or "extent" in x for x in d)   # base and curve geometry are shared

@@ -224,3 +224,59 @@ def cohort(conn: Any, group: str, fp0: dt.date = FP_FROM, fp1: dt.date = FP_TO, 
         rows = cur.fetchall()
     conn.rollback()
     return rows
+
+
+# ----------------------------------------------------------------------------
+# AMENDMENT 1 (Michael, 2026-12-23: "amend 21d now"). DEFINITION above is untouched and its DIGEST still holds.
+# ----------------------------------------------------------------------------
+# The refresh of December 2026 (box/refresh26.py) changes what the Midland record ships: one calibration per bench in place of the
+# D150 level, the WCA_1 haircut and the validated / provisional tier. DEFINITION["method"]["record_run_check"] compares "the Midland
+# record run" with the method block, and says a mismatch is an amendment committed before any read. This is that amendment,
+# committed before the Midland record moves and before any 2026 outcome is scored. Rationale: docs/box/step21d-2026-11-03/AMENDMENT_1.md.
+RUN38_METHOD = DOCS / "run38_method_23.json"
+RUN38_METHOD_SHA256 = "b27591f71434c5c48098f8d05a1374b3d2edce7b6b4ff61bbf602f8d0e578e60"
+
+AMENDMENT_1: dict[str, Any] = {
+    "name": "box_prospective_2026_midland / amendment 1",
+    "written_on": "2026-12-23",
+    "decided": "Michael 2026-12-23 (\"Approve all four\": amend 21d now)",
+    "amends": {"definition_digest": DIGEST, "field": "method.record_run_check, and the effect of verdict.tier / verdict.keep_validated"},
+    "unchanged": ["cutoff", "cohort", "membership", "method.base", "method.fold", "method.proximity", "method.haircut", "grain",
+                  "verdict.cells", "verdict.consistency", "verdict.accuracy", "verdict.graduation", "verdict.group", "schedule",
+                  "the 21b tuning views and their digest"],
+    "what_is_tested": ("still the step-23 method, scored from the next fold of the step-21 harness exactly as DEFINITION states. The test "
+                       "never read the record run's volumes, so a record of another method changes nothing that is scored"),
+    "record_run_check": {
+        "was": "the Midland record run's stored spec, read at scoring",
+        "now": ("the stored method block of run 38, the last Midland record that ships the step-23 method (record from 2026-11-24 "
+                "until a run of another method takes its place), copied verbatim to RUN38_METHOD while it was the record; the "
+                "scorer checks THAT copy with box/record23.check_method. Run 38's rows may be pruned (D123) after it is superseded"),
+        "file": RUN38_METHOD.as_posix(), "sha256": RUN38_METHOD_SHA256,
+        "haircut_as_delivered": "the MID_WCA_1 oil table in that copy (D85 pattern: as delivered by the record run that shipped it)",
+    },
+    "tier_consequence": ("void. The refresh retires the validated / provisional tier (one calibration per bench), so no tier changes "
+                         "hands on this test's result. PASS / FAIL / NOT_JUDGED are still computed and reported per group and "
+                         "horizon on the dates of record, as evidence on the parts the refresh keeps: the cohort selection and "
+                         "lateral translation of step 21 revision 8, and the D150 curve's geometry"),
+    "what_the_refresh_changes": "box/refresh26.diff_vs_21d(): the level (1.0 for 1.0674), no WCA_1 haircut, no tiers, the streams shipped",
+    "check_of_the_refresh_method": ("not this test. The bench calibration is re-measured by the same rule at the next refresh, on the "
+                                    "wells then recent, and shown old against new; that is a re-measurement, never a pass / fail"),
+    "outcomes_seen_before_this_amendment": ("none was scored. The refresh build reads production through 2026-09, so 2026 first "
+                                            "producers enter it as ANALOGS and in F(k); its calibration was measured on the 2022-2024 "
+                                            "cutoffs, whose scored wells first produced before 2026. No forecast has been compared "
+                                            "with a 2026 Midland well, and this amendment changes no element such a comparison "
+                                            "could tune"),
+}
+AMENDMENT_1_DIGEST = "0019833e7349eadbbaf19e38aff6d8059065f4be1a7a975e8128d36d9ed8c2cf"
+
+
+def amendment_digest() -> str:
+    return hashlib.sha256(json.dumps(AMENDMENT_1, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def record_method_block() -> dict[str, Any]:
+    """The method block the scorer checks (AMENDMENT_1): run 38's, from the committed copy. Raises if the copy changed."""
+    p = Path(__file__).resolve().parents[1] / RUN38_METHOD
+    if sha256_file(p) != RUN38_METHOD_SHA256:
+        raise ValueError(f"{RUN38_METHOD}: not the copy pinned by amendment 1 (sha256 differs)")
+    return dict(json.loads(p.read_text(encoding="utf-8"))["method_23"])

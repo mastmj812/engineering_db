@@ -1,0 +1,133 @@
+{
+ "method_23": {
+  "base": {
+   "definition": "box/step21.DEFINITION revision 8",
+   "df_terminal": 0.06,
+   "digest": "9780f326ef8a3aa037388270fd848e76f04ba6b0da47468d8fe4145b1dbefd77",
+   "frozen_sha": "5ceadc260b0e1ad78df2bfab39aaa79c812f8219",
+   "selection": "box_v2s_r2",
+   "translate_range_ft": [
+    5000.0,
+    "inf"
+   ],
+   "volumes": "uptime_free (D63)"
+  },
+  "basin": "midland",
+  "conflict_sticks": "not drillable (D145): coverage not_covered_conflict, no forecast",
+  "extents": {
+   "MID_DEAN": 49,
+   "MID_JM": 45,
+   "MID_LSSH": 47,
+   "MID_MS": 44,
+   "MID_WCA_1": 36,
+   "MID_WCB_1": 37,
+   "MID_WCB_2": 38,
+   "MID_WCC": 39,
+   "MID_WCD": 42
+  },
+  "haircut": {
+   "MID_WCA_1": {
+    "basis": "recomputed_d150",
+    "factor": {
+     "12": 0.9576101370991076,
+     "24": 0.9525747243826522,
+     "36": 0.9324890419177336,
+     "48": 0.926867997765808
+    },
+    "stream": "oil"
+   },
+   "others": "none"
+  },
+  "proximity": {
+   "configuration": "stick side at the build's data date: every existing producer (21a revision 4)",
+   "curve": {
+    "a_above": 0.5,
+    "a_below": 0.5,
+    "d50_ft": 485.108159824318,
+    "f_min": 0.7195304198267564,
+    "k": 1.9552065903775868,
+    "level": 1.0673947845823253,
+    "rule": "R3"
+   },
+   "decision": "D150",
+   "digest": "2e8bb5a74ac5a42ba5a23567c8909901558d5a4aab75b0333154c5a360d55c83",
+   "frozen_sha": "77d50a7f69b807f0c710c148f071fd9e4c44ee4d",
+   "module": "box/prox_cont.py",
+   "precedent": "D114 (tag-free key, 21b table factor for the package tier) + 21a pattern precedent + 400-ft floor",
+   "streams": [
+    "oil"
+   ]
+  },
+  "streams_shipped": {
+   "gas": "mid_r2 (D150 is oil only)",
+   "oil": "mid_r2 x D150 factor (x WCA_1 haircut)",
+   "water": "D107 ratio on raw mid_r2 oil (D108)"
+  },
+  "tiers": {
+   "MID_DEAN": "provisional",
+   "MID_JM": "provisional",
+   "MID_LSSH": "validated",
+   "MID_MS": "provisional",
+   "MID_WCA_1": "validated",
+   "MID_WCB_1": "provisional",
+   "MID_WCB_2": "provisional",
+   "MID_WCC": "provisional",
+   "MID_WCD": "validated"
+  },
+  "treatments": {
+   "MID_DEAN": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_JM": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_LSSH": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_MS": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_WCA_1": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p_wf"
+   },
+   "MID_WCB_1": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_WCB_2": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_WCC": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   },
+   "MID_WCD": {
+    "gas": "mid_r2p",
+    "oil": "mid_r2p"
+   }
+  }
+ },
+ "run": {
+  "basin": "midland",
+  "code_sha": "349ce81424cb64465fbc1bb7c64cf557dfb72296",
+  "counts": {
+   "covered": 14615,
+   "covered_provisional": 14053,
+   "not_covered_conflict": 118,
+   "not_covered_no_precedent": 4308
+  },
+  "data_through": "2026-09-01",
+  "engine_sha": "3380317134130f1fde4d9d7040115716ed3b2268",
+  "read_at": "2026-12-24 02:23:01.51868+00",
+  "run_id": 38,
+  "stored_at": "2026-11-24 16:39:26.900694+00",
+  "was_record_when_read": true
+ },
+ "what": "The method block the Midland record run 38 stored (box.forecast_run.disclosure -> proximity -> method_23), copied verbatim while it was the Midland record. Run 38 is the last record that ships the step-23 method; the 21d test's record-run check reads THIS copy (AMENDMENT_1)."
+}
