@@ -98,7 +98,7 @@ def test_per_foot_units_tier_grant_and_plain_view():
     code = _code(BODY)
     for s in ("bso", "bsg", "bsw"):
         assert f"{s}.eur_per_kft / 1000.0" in code
-    assert "WHEN 'covered' THEN 'validated' ELSE 'provisional'" in code
+    assert "WHEN run.refresh THEN 'calibrated' WHEN bp.coverage = 'covered' THEN 'validated' ELSE 'provisional'" in code
     assert "GRANT SELECT ON curated.box_scout_locations TO analyst_ro;" in SQL69
     assert "DROP VIEW IF EXISTS curated.box_scout_locations;" in SQL69
     assert "MATERIALIZED" not in _code(SQL69).upper()
