@@ -41,3 +41,24 @@ def test_a_record_set_and_an_unknown_set_are_refused_before_any_delete():
     assert cur.calls == 1
     with pytest.raises(SystemExit, match="no set"):
         bp.prune(_Cur([]), [99], date(2026, 11, 23))
+
+
+class _Q:
+    """Answers inbound_rows' two reads: does the table have set_id, and how many of its rows sit on the sets."""
+
+    def __init__(self, has_set_id, n):
+        self.has, self.n, self.last = has_set_id, n, ""
+
+    def __call__(self, sql, params=None):
+        self.last = sql
+        return self
+
+    def fetchone(self):
+        return ((1,) if self.has else None) if "information_schema" in self.last else (self.n,)
+
+
+def test_an_outside_table_blocks_the_prune_only_through_rows_on_the_sets():
+    assert bp.inbound_rows(_Q(True, 0), "box.stick_screen_stick", [24, 25]) == 0          # empty of those sets: nothing cascades
+    assert bp.inbound_rows(_Q(True, 4237), "box.stick_screen_stick", [24, 25]) == 4237    # rows would cascade: blocks
+    assert bp.inbound_rows(_Q(False, 0), "box.other", [24, 25]) is None                   # cannot be counted: blocks
+    assert "inbound_rows(q, t, sets)) != 0" in SRC                                          # None != 0, so it blocks too
