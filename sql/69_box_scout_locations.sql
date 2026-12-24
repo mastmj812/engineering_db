@@ -1,6 +1,6 @@
 -- sql/69 — curated.box_scout_locations: the land team's ONE table for BOX locations — every undrilled stick
 --          that carries a BOX record-run forecast, with Steven's econ where he has priced it (Michael 2026-10-21;
---          v4 2026-11-04; v5 2026-11-30)
+--          v4 2026-11-04; v5 2026-11-30; v6 2026-12-24)
 --
 -- WHY: the BOX numbers live across box.pud_forecast, box.pud_forecast_stream (one row per stream) and
 -- box_econ.box_pud_econ (one row per location x 16 decks x assumption set). This view joins them once,
@@ -34,9 +34,15 @@
 -- econ columns (same record run, deck wti70_hh3, same assumption set), so no join changes and the same blank-until-priced
 -- rule (v4). Still display only (D13); screen_pass / rejection_step stay out. PV columns now run in discount-rate order.
 --
+-- v6 (refresh of December 2026, Michael 2026-12-23): a record run built as cohort x lateral x proximity x one calibration per
+-- bench (sql/83) has no validated / provisional tier, and stores every forecast location as `covered`. box_tier reads
+-- 'calibrated' on such a run (its disclosure carries calibration_26) instead of 'validated' on every row. No column added or
+-- removed; rows unchanged. Runs before the refresh read validated / provisional as before.
+--
 -- BOX: the record runs (box.forecast_run.is_record — one PER BASIN since D130 / sql/70; each stick's row comes from its
 -- own basin's record, and the econ case is picked per record run). EUR = raw 50-yr technical integral incl. the bench
--- haircut and the D113 proximity oil factor. box_tier keeps validated and PROVISIONAL apart (D105).
+-- haircut and the D113 proximity oil factor (a refresh run: the proximity factor and the bench calibration, no haircut).
+-- box_tier keeps validated and PROVISIONAL apart (D105) on runs before the refresh; calibrated on a refresh run (v6).
 -- ECON: Steven's box_econ.box_pud_econ for the record run ONLY (never an older run's), deck wti70_hh3 (WTI $70 / HH $3),
 -- its most recently built assumption set; blank where that run is not priced (v4) — display only (D13: nothing here computes economics; econ never flows
 -- back into BOX). The view lives in curated, not box: nothing in box reads box_econ.
@@ -55,7 +61,8 @@ DROP VIEW IF EXISTS curated.box_scout_locations;
 
 CREATE VIEW curated.box_scout_locations AS
 WITH run AS (
-    SELECT run_id FROM box.forecast_run WHERE is_record  -- one per basin (D130, sql/70)
+    SELECT run_id, disclosure ? 'calibration_26' AS refresh  -- v6: a refresh run has one calibration per bench and no tier
+    FROM box.forecast_run WHERE is_record                     -- one per basin (D130, sql/70)
 ),
 econ_case AS (
     -- per record run: the default deck's most recently built assumption set (erebor pick_econ_case)
@@ -76,7 +83,7 @@ SELECT
     bp.lateral_ft,
     el.tvd                                             AS tvd_ft,
     -- BOX forecast (record run)
-    CASE bp.coverage WHEN 'covered' THEN 'validated' ELSE 'provisional' END AS box_tier,
+    CASE WHEN run.refresh THEN 'calibrated' WHEN bp.coverage = 'covered' THEN 'validated' ELSE 'provisional' END AS box_tier,
     bso.eur                                            AS oil_eur_bbl,
     bso.eur_per_kft / 1000.0                           AS oil_eur_bbl_per_ft,
     bsg.eur                                            AS gas_eur_mcf,
@@ -123,7 +130,7 @@ WHERE el.recon_status IS DISTINCT FROM 'realized_drift'
 GRANT SELECT ON curated.box_scout_locations TO analyst_ro;
 
 COMMENT ON VIEW curated.box_scout_locations IS
-'Land team''s BOX locations (sql/69 v5): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven''s default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run''s econ). geom = the stick, EPSG 4326 LineString. box_tier: validated or provisional (report apart). EUR = raw 50-yr technical integral. Econ is Steven''s, display only (D13). Plain view: always current with the latest BOX record run and Steven''s latest push.';
+'Land team''s BOX locations (sql/69 v6): one row per undrilled stick location that has a BOX record-run forecast. Econ columns carry Steven''s default-deck econ (WTI $70 / HH $3) for THAT record run, and are blank until he has priced it (never an older run''s econ). geom = the stick, EPSG 4326 LineString. box_tier: calibrated on a record of the December 2026 refresh (one calibration per bench, no tier); validated or provisional on earlier records (report apart). EUR = raw 50-yr technical integral. Econ is Steven''s, display only (D13). Plain view: always current with the latest BOX record run and Steven''s latest push.';
 COMMENT ON COLUMN curated.box_scout_locations.stick_id IS 'Location key (unique in this view).';
 COMMENT ON COLUMN curated.box_scout_locations.location_name IS 'Stick name: <DSU id>-<bench>-<slot>.';
 COMMENT ON COLUMN curated.box_scout_locations.basin IS 'delaware / midland.';
@@ -132,7 +139,7 @@ COMMENT ON COLUMN curated.box_scout_locations.pad_name IS 'Name of the Novi DSU 
 COMMENT ON COLUMN curated.box_scout_locations.geom IS 'Stick linestring, EPSG 4326 (in QGIS: LineString / EPSG:4326). A U-turn stick is drawn with its turn, so the line is longer than lateral_ft.';
 COMMENT ON COLUMN curated.box_scout_locations.lateral_ft IS 'Lateral length BOX forecast on, ft.';
 COMMENT ON COLUMN curated.box_scout_locations.tvd_ft IS 'Landing TVD of the stick, ft: the BOX stick''s own landing depth (same-bench producers first; the geologist''s grids where well control is thin).';
-COMMENT ON COLUMN curated.box_scout_locations.box_tier IS 'validated = bench passed BOX''s out-of-time test; provisional = not yet (D105). Keep the two apart in any total.';
+COMMENT ON COLUMN curated.box_scout_locations.box_tier IS 'calibrated = the record run carries one calibration per bench, measured on the bench''s recent wells (refresh of December 2026; no tier). On earlier records: validated = bench passed BOX''s out-of-time test; provisional = not yet (D105), kept apart in any total.';
 COMMENT ON COLUMN curated.box_scout_locations.oil_eur_bbl IS 'BOX oil EUR, bbl (50-yr technical, no economic limit).';
 COMMENT ON COLUMN curated.box_scout_locations.oil_eur_bbl_per_ft IS 'BOX oil EUR per lateral foot, bbl/ft. To total a group: SUM(oil_eur_bbl) / SUM(lateral_ft), not an average of this column.';
 COMMENT ON COLUMN curated.box_scout_locations.gas_eur_mcf IS 'BOX gas EUR, mcf.';
