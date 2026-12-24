@@ -268,8 +268,6 @@ def measure_delaware(a: argparse.Namespace) -> int:
     import shapely
 
     from box import edge_gap as eg
-    from box import prox_dose as pdz
-    from box import prox_pud as pp
     from box import prox_pud_report as ppr
     from box import prox_study_report as psr
     from box.tc_curve_report import _read
@@ -298,26 +296,7 @@ def measure_delaware(a: argparse.Namespace) -> int:
         if box is not conn:
             box.close()
         conn.close()
-    ref = through  # D115 / D116: producers >= 12 months on at the run's data date
-    pm = sl.expand(p) if box_run else p  # a BOX stick is measured leg by leg (box/stick_legs.py); a Novi stick is one line
-    L = ppr.pud_links(pm, u, ref)
-    ids = [str(x) for x in pm["location_id"]]
-    cfg = pdz.configuration(ids, L.assign(permit=False)).set_index("api10")
-    cfg["bench"] = pm.set_index(pm["location_id"].astype(str))["formation_blueox"].reindex(cfg.index)
-    with open(a.prec_runs / "links.pkl", "rb") as f:
-        cl = pickle.load(f)
-    with open(a.prec_runs / "children.pkl", "rb") as f:
-        kids = pickle.load(f)
-    kc = pdz.configuration(list(kids["api10"]), cl).merge(kids[["api10", "bench"]], on="api10", how="left")
-    prec = pp.precedent(kc, pp.siblings(cl))
-    inc = pp.decide_all(cfg, pp.haircut_lookup(pd.read_csv(ppr.HAIRCUT_TABLE)), prec)
-    fac = rc.stick_factors(L, bsn.DELAWARE, ids)
-    oc = rc.outcomes(inc, fac)
-    d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
-    d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]].rename(columns={"factor": "factor_table"}))
-    d["factor_table"] = inc["factor"].reindex(d.index)
-    if box_run:  # the stick takes its more exposed leg's outcome; the stored links are that leg's, one per (stick, producer)
-        d, (L,) = fold_legs(d, L)
+    d, L = delaware_outcomes(p, u, through, a.prec_runs, a.far_parents == "forecast", box_run)
     with open(out / "pud_links.pkl", "wb") as f:
         pickle.dump(L, f)
     d = d.reset_index().merge(prior, on="location_id", how="left")
@@ -331,6 +310,74 @@ def measure_delaware(a: argparse.Namespace) -> int:
     (out / "summary.json").write_text(json.dumps(s, indent=1, default=_jdump), encoding="utf-8")
     print(json.dumps(s, indent=1, default=_jdump))
     return 0
+
+
+def delaware_outcomes(p: pd.DataFrame, u: pd.DataFrame, through: Any, prec_runs: Path, far_forecast: bool,
+                      box_run: bool) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The Delaware measure on sticks `p` (location_id, formation_blueox, tvd_ft, geom in projected ft, wkt) against producers `u`
+    at the data date `through`: (one row per stick indexed by its key, the named-parent links). What measure_delaware runs on a
+    stored run and scripts.box_refresh26 runs on a build that is not stored."""
+    from box import prox_dose as pdz
+    from box import prox_pud as pp
+    from box import prox_pud_report as ppr
+
+    ref = through  # D115 / D116: producers >= 12 months on at the run's data date
+    pm = sl.expand(p) if box_run else p  # a BOX stick is measured leg by leg (box/stick_legs.py); a Novi stick is one line
+    L = ppr.pud_links(pm, u, ref)
+    ids = [str(x) for x in pm["location_id"]]
+    cfg = pdz.configuration(ids, L.assign(permit=False)).set_index("api10")
+    cfg["bench"] = pm.set_index(pm["location_id"].astype(str))["formation_blueox"].reindex(cfg.index)
+    with open(prec_runs / "links.pkl", "rb") as f:
+        cl = pickle.load(f)
+    with open(prec_runs / "children.pkl", "rb") as f:
+        kids = pickle.load(f)
+    kc = pdz.configuration(list(kids["api10"]), cl).merge(kids[["api10", "bench"]], on="api10", how="left")
+    prec = pp.precedent(kc, pp.siblings(cl))
+    inc = pp.decide_all(cfg, pp.haircut_lookup(pd.read_csv(ppr.HAIRCUT_TABLE)), prec)
+    fac = rc.stick_factors(L, bsn.DELAWARE, ids)
+    oc = rc.outcomes(inc, fac, rc.near_parents(L) if far_forecast else None)
+    d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
+    d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]].rename(columns={"factor": "factor_table"}))
+    d["factor_table"] = inc["factor"].reindex(d.index)
+    if box_run:  # the stick takes its more exposed leg's outcome; the stored links are that leg's, one per (stick, producer)
+        d, (L,) = fold_legs(d, L)
+    return d, L
+
+
+def midland_outcomes(p: pd.DataFrame, u: pd.DataFrame, through: Any, prox_pkl: Path, far_forecast: bool,
+                     box_run: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The Midland measure (21a revisions 3 - 5, the 21b incumbent decisions, D150 R3) on sticks `p` against producers `u`:
+    (one row per stick, the named-parent links, the by-depth links). Shared by measure_midland_run and scripts.box_refresh26."""
+    from box import prox_dose as pdz
+    from box import prox_pud as pp
+    from box import prox_pud_report as ppr
+    from box import step21_prox as sp
+    from box import step21b as sb
+
+    pm = sl.expand(p) if box_run else p  # a BOX stick is measured leg by leg (box/stick_legs.py); a Novi stick is one line
+    bd = sp.by_depth(ppr.pud_links(pm.assign(location_id=pm["location_id"].astype(str)), u, through))  # 21a revision 3
+    Lp = sp.existing_as_parents(bd)  # revision 4: every existing producer a parent; what the store's named parents read
+    ids = [str(x) for x in pm["location_id"]]
+    cfg = pdz.configuration(ids, Lp.assign(permit=False)).set_index("api10")
+    cfg["bench"] = pm.set_index(pm["location_id"].astype(str))["formation_blueox"].reindex(cfg.index)
+    with open(prox_pkl, "rb") as f:
+        prox = pickle.load(f)
+    table = pd.read_csv(rc.ROOT / rc.MIDLAND_TABLE)
+    unfit = sb.unfit_mask(cfg, table)
+    near = sp.nearest_same_ft(Lp)
+    inc = sp.decide_all(cfg[~unfit], pp.haircut_lookup(table), prox["prec"], prox["prec_pat"], near).reindex(cfg.index)
+    inc.loc[unfit, "outcome"] = "unfit_no_usable_rung"
+    inc.loc[unfit & (near.reindex(cfg.index) <= sp.SPACING_FLOOR_FT), "outcome"] = "no_forecast_spacing"
+    fac = rc.stick_factors(Lp, bsn.MIDLAND, ids)
+    oc = rc.outcomes(inc.assign(outcome=inc["outcome"].replace({"unfit_no_usable_rung": "haircut"})), fac, rc.near_parents(Lp) if far_forecast else None)
+    # the configuration + D114 key columns box.pud_proximity stores (as measure_delaware joins them; missing here until the 23b store)
+    d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
+    d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]])
+    d["incumbent_raw"] = inc["outcome"].reindex(d.index)
+    d["factor_table"] = inc["factor"].reindex(d.index)
+    if box_run:  # the stick takes its more exposed leg's outcome; the stored links are that leg's, one per (stick, producer)
+        d, (Lp, bd) = fold_legs(d, Lp, bd)
+    return d, Lp, bd
 
 
 def summarise(d: pd.DataFrame, run: int, through: Any) -> dict[str, Any]:
@@ -409,12 +456,8 @@ def measure_midland_run(a: argparse.Namespace) -> int:
     import shapely
 
     from box import edge_gap as eg
-    from box import prox_dose as pdz
-    from box import prox_pud as pp
     from box import prox_pud_report as ppr
     from box import prox_study_report as psr
-    from box import step21_prox as sp
-    from box import step21b as sb
     from box.tc_curve_report import _read
     from etl.db import get_connection
     from scripts import box_step16d_prox as sdp
@@ -438,29 +481,7 @@ def measure_midland_run(a: argparse.Namespace) -> int:
         conn.close()
     p["geom"] = eg.to_ft([shapely.from_wkt(w) for w in p["wkt"]])
     print(f"run {run} ({basin}, data through {through}): {len(p):,} forecast sticks, producers {len(u):,} ({time.time() - t0:.0f} s)", flush=True)
-    pm = sl.expand(p) if box_run else p  # a BOX stick is measured leg by leg (box/stick_legs.py); a Novi stick is one line
-    bd = sp.by_depth(ppr.pud_links(pm.assign(location_id=pm["location_id"].astype(str)), u, through))  # 21a revision 3
-    Lp = sp.existing_as_parents(bd)  # revision 4: every existing producer a parent; what the store's named parents read
-    ids = [str(x) for x in pm["location_id"]]
-    cfg = pdz.configuration(ids, Lp.assign(permit=False)).set_index("api10")
-    cfg["bench"] = pm.set_index(pm["location_id"].astype(str))["formation_blueox"].reindex(cfg.index)
-    with open(RUNS / "step21b" / "prox.pkl", "rb") as f:
-        prox = pickle.load(f)
-    table = pd.read_csv(rc.MIDLAND_TABLE)
-    unfit = sb.unfit_mask(cfg, table)
-    near = sp.nearest_same_ft(Lp)
-    inc = sp.decide_all(cfg[~unfit], pp.haircut_lookup(table), prox["prec"], prox["prec_pat"], near).reindex(cfg.index)
-    inc.loc[unfit, "outcome"] = "unfit_no_usable_rung"
-    inc.loc[unfit & (near.reindex(cfg.index) <= sp.SPACING_FLOOR_FT), "outcome"] = "no_forecast_spacing"
-    fac = rc.stick_factors(Lp, bsn.MIDLAND, ids)
-    oc = rc.outcomes(inc.assign(outcome=inc["outcome"].replace({"unfit_no_usable_rung": "haircut"})), fac)
-    # the configuration + D114 key columns box.pud_proximity stores (as measure_delaware joins them; missing here until the 23b store)
-    d = pm.drop(columns=["geom", "wkt"]).assign(key=ids).set_index("key").join(oc).join(cfg.drop(columns="bench"))
-    d = d.join(inc[["haircut_key", "pair_key", "prec_multi", "prec_package"]])
-    d["incumbent_raw"] = inc["outcome"].reindex(d.index)
-    d["factor_table"] = inc["factor"].reindex(d.index)
-    if box_run:  # the stick takes its more exposed leg's outcome; the stored links are that leg's, one per (stick, producer)
-        d, (Lp, bd) = fold_legs(d, Lp, bd)
+    d, Lp, bd = midland_outcomes(p, u, through, RUNS / "step21b" / "prox.pkl", a.far_parents == "forecast", box_run)
     with open(out / "pud_links.pkl", "wb") as f:
         pickle.dump(Lp, f)
     d = d.reset_index()
@@ -867,6 +888,8 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("measure")
     m.add_argument("--basin", choices=(bsn.DELAWARE, bsn.MIDLAND), required=True)
     m.add_argument("--src-run", type=int, default=rc.DELAWARE_SOURCE_RUN)
+    m.add_argument("--far-parents", choices=("refuse", "forecast"), default="refuse",
+                   help="forecast: a stick the precedent gates refuse only for producers that are not near it keeps its forecast (refresh of December 2026)")
     m.add_argument("--prec-runs", type=Path, default=RUNS / "prox")
     m.add_argument("--from-cache", action="store_true")
     m.add_argument("--box-db", choices=("live", "rehearsal"), default="live", help="where the source run's box rows are (curated: live)")

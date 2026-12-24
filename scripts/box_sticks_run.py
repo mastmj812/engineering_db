@@ -2,7 +2,7 @@
 
     python -m scripts.box_sticks_run pull     --run <dir>                       # read-only; a NEW, empty run dir
     python -m scripts.box_sticks_run generate --run <dir> --basin delaware|midland
-    python -m scripts.box_sticks_run store    --run <dir> --basin <b> [--check N] [--go]
+    python -m scripts.box_sticks_run store    --run <dir> --basin <b> [--density <dir>] [--check N] [--go]
     python -m scripts.box_sticks_run record   --set-id <n> [--go]               # make a stored set its basin's record
 
 pull      reads every warehouse input once into <dir>/cache (never reused: a run dir is one pull), puts every frame in key
@@ -15,8 +15,13 @@ store     carries location ids from the basin's record set (the latest stored se
           box.location_set + box.location + box.location_stick + box.location_set_dsu / _bench / _well in ONE transaction,
           verifies by identity, regenerates DSUs from the STORED rows and compares, then ROLLS BACK unless --go.
           The set is stored NOT record; the record flip is a separate explicit go.
+          --density <dir> (refresh of December 2026, sql/83): the folder scripts.box_refresh26 density wrote for this basin. The
+          rows its density step dropped are NOT stored as sticks: they go to box.location_set_dropped with the step's log in
+          box.location_set_density, and the set holds the survivors only. Ids and slot numbers are issued on the WHOLE candidate
+          set first, so a survivor carries the name the forecast files know it by.
 record    makes one stored set the record of its basin: the basin's previous record (if any) is superseded by it, in the
           same transaction. Checked before and after; ROLLS BACK unless --go. No stick row is touched.
+          The previous set's flow-unit screen (sql/81) stops being the record screen in the same transaction (rows kept).
 
 !! store --go writes box.* on whatever DB_* points at: explicit authorization required. Container first
 (python -m scripts.box_rehearsal env). The generator does not forecast and holds no economics.
@@ -282,8 +287,30 @@ def _prev_set(q, basin: str) -> int | None:
     return None if r is None else int(r[0])
 
 
-def write_set(cur, art: dict, backtest: dict, notes: str | None) -> tuple[int, dict]:
-    """Insert one set inside the caller's transaction. Returns (set_id, crosswalk counts)."""
+DENSITY_FILES = ("sticks_after_density.csv.gz", "density_log.csv", "density_summary.json")
+
+
+def read_density(folder: Path, basin: str) -> dict:
+    """The density step's files of one basin (scripts.box_refresh26 density): the candidate names it dropped, the EUR it read
+    and its log. Names are the candidate set's stored names (<pad>-<bench>-<slot>)."""
+    f = pd.read_csv(folder / DENSITY_FILES[0], low_memory=False)
+    summ = json.loads((folder / DENSITY_FILES[2]).read_text(encoding="utf-8"))
+    if set(f["basin"]) != {basin} or summ["basin"] != basin:
+        raise SystemExit(f"{folder}: not the {basin} density step")
+    d = f[f["density_dropped"].astype(bool)]
+    if len(d) != summ["sticks_dropped"] or not d["forecast"].all() or f["well_name"].duplicated().any():
+        raise SystemExit(f"{folder}: the dropped sticks do not agree with the summary ({len(d)} vs {summ['sticks_dropped']})")
+    log = pd.read_csv(folder / DENSITY_FILES[1])
+    gone = {(int(r.pad_id), r.bench) for r in log[~log["put_back"].astype(bool)].itertuples()}
+    if gone != {(int(a), b) for a, b in zip(d["pad_id"], d["formation_blueox"], strict=True)}:
+        raise SystemExit(f"{folder}: the log's rows that gave way are not the DSU x bench of the dropped sticks")
+    return {"names": set(f["well_name"]), "dropped": {r.well_name: (float(r.oil_eur), None if pd.isna(r.gas_eur) else float(r.gas_eur)) for r in d.itertuples()},
+            "log": log, "summary": summ, "source": folder.as_posix(), "sha256": {n: _sha_file(folder / n) for n in DENSITY_FILES}}
+
+
+def write_set(cur, art: dict, backtest: dict, notes: str | None, density: dict | None = None) -> tuple[int, dict]:
+    """Insert one set inside the caller's transaction. Returns (set_id, crosswalk counts). `density` (read_density): the
+    candidates its step dropped are written to box.location_set_dropped, never as sticks or locations."""
     from psycopg.types.json import Jsonb
 
     q, basin, man = cur.execute, art["basin"], art["manifest"]
@@ -298,18 +325,41 @@ def write_set(cur, art: dict, backtest: dict, notes: str | None) -> tuple[int, d
         rows = q("SELECT k.location_id, k.detail, k.slot_no FROM box.location_stick k WHERE k.set_id = %s", (prev,)).fetchall()
         used = {(int(a), b): int(m) for a, b, m in q("SELECT pad_id, formation_blueox, max(slot_no) FROM box.location WHERE source = 'box_sticks' AND basin = %s "
                                                      "AND dsu_vintage = %s GROUP BY 1, 2", (basin, man["dsu_vintage"])).fetchall()}
+        if q("SELECT to_regclass('box.location_set_dropped')").fetchone()[0] is not None:  # a dropped candidate's number is spent too (sql/83)
+            for a, b, m in q("SELECT d.pad_id, d.formation_blueox, max(d.slot_no) FROM box.location_set_dropped d JOIN box.location_set t USING (set_id) "
+                             "WHERE t.basin = %s AND t.dsu_vintage = %s GROUP BY 1, 2", (basin, man["dsu_vintage"])).fetchall():
+                used[(int(a), b)] = max(used.get((int(a), b), 0), int(m))
         x = idn.crosswalk([store.identity_stick(d, key=str(lid), slot=int(sl)) for lid, d, sl in rows], new, used=used)   # numbers are never reused, across every set
         plan = {nk: (int(pk), sl, "overlap", sh, off) for nk, (pk, sl, sh, off) in x["carried"].items()}
         plan |= {nk: (None, sl, "new", None, None) for nk, sl in x["new"].items()}
         xw = {"carried": len(x["carried"]), "new": len(x["new"]), "stopped": len(x["stopped"]), "method": "overlap", "prev_set_id": prev,
               "corridor_ft": idn.CORRIDOR_FT, "min_share": idn.MIN_SHARE}
+    srows = [store.stick_row(s, *plan[s["well_name"]][1:]) for s in sticks]
+    counts, inputs = dict(art["counts"]), {"relations": man["relations"], "extents": man["extents"], "files": man["files"],
+                                           "pull_finished_at": man["pull_finished_at"], "narvi_installed": man["narvi_installed"]}
+    gone: dict[str, tuple] = {}
+    if density is not None:
+        names = {r["well_name"] for r in srows}
+        if names != density["names"]:  # the forecasts are keyed on the candidate names: the ids issued here must give the same ones
+            raise SystemExit(f"the candidate names issued here are not the density step's: {len(names - density['names'])} only here, "
+                             f"{len(density['names'] - names)} only in {density['source']}")
+        gone = density["dropped"]
+        kept = [(r, s) for r, s in zip(srows, sticks, strict=True) if r["well_name"] not in gone]
+        drop = [(r, s) for r, s in zip(srows, sticks, strict=True) if r["well_name"] in gone]
+        d_carried = sum(1 for _, s in drop if plan[s["well_name"]][0])
+        xw |= {"candidates": len(sticks), "density_dropped": len(drop), "density_dropped_carried": d_carried, "density_dropped_new": len(drop) - d_carried}
+        if prev is not None:
+            xw |= {"carried": xw["carried"] - d_carried, "new": xw["new"] - (len(drop) - d_carried), "stopped": xw["stopped"] + d_carried}
+        else:
+            xw |= {"new": len(kept)}
+        counts |= {"candidates": {k: counts[k] for k in ("sticks", "legs") if k in counts}, "sticks": len(kept), "legs": sum(int(r["n_legs"]) for r, _ in kept),
+                   "density": {k: v for k, v in density["summary"].items() if k != "seconds"}}
+        inputs |= {"density": {"source": density["source"], "sha256": density["sha256"], "version": density["summary"]["version"]}}
+        srows, sticks = [r for r, _ in kept], [s for _, s in kept]
     sid = q("INSERT INTO box.location_set (basin, generator_version, code_sha, narvi_sha, dsu_vintage, pulled_at, tag_run_id, tag_policy_digest, cfg, inputs, "
             "counts, backtest, prev_set_id, crosswalk, notes) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING set_id",
             (basin, art["generator_version"], man["code_sha"], man["narvi_sha"], man["dsu_vintage"], man["pulled_at"], man["tag_run_id"],
-             man["tag_policy_digest"], Jsonb(art["cfg"]), Jsonb({"relations": man["relations"], "extents": man["extents"], "files": man["files"],
-                                                                 "pull_finished_at": man["pull_finished_at"], "narvi_installed": man["narvi_installed"]}),
-             Jsonb(art["counts"]), Jsonb(backtest), prev, Jsonb(xw), notes)).fetchone()[0]
-    srows = [store.stick_row(s, *plan[s["well_name"]][1:]) for s in sticks]
+             man["tag_policy_digest"], Jsonb(art["cfg"]), Jsonb(inputs), Jsonb(counts), Jsonb(backtest), prev, Jsonb(xw), notes)).fetchone()[0]
     fresh = [(r, s) for r, s in zip(srows, sticks, strict=True) if plan[s["well_name"]][0] is None]
     ids: list[int] = []
     if fresh:
@@ -333,18 +383,46 @@ def write_set(cur, art: dict, backtest: dict, notes: str | None) -> tuple[int, d
         f"extensions.ST_GeomFromText(%s, 4326), %s, {', '.join(['%s'] * len(_STICK_COLS))})",
         [(sid, plan[s["well_name"]][0] or new_id[s["well_name"]], r["legs_wkt"], r["turn_wkt"], Jsonb(r["detail"] | {"well_name": r["well_name"]}),
           *[_py(r[c]) for c in _STICK_COLS]) for r, s in zip(srows, sticks, strict=True)])
+    dsu_rows, bench_rows = art["dsu_rows"], art["bench_rows"]
+    if density is not None:
+        # the DSU and DSU x bench rows keep the generator's inputs and reasons; their stick counts are the STORED sticks, and a
+        # bench row says how many candidates the density step dropped
+        nb, nd, nl = Counter(), Counter(), Counter()
+        for r, s in drop:
+            nb[(r["pad_id"], r["formation_blueox"])] += 1
+            nd[r["pad_id"]] += 1
+            nl[r["pad_id"]] += int(r["n_legs"])
+        dsu_rows = [dict(r, sticks=r["sticks"] - nd[r["pad_id"]], legs=r["legs"] - nl[r["pad_id"]]) for r in dsu_rows]
+        bench_rows = [dict(r, sticks=r["sticks"] - nb[(r["pad_id"], r["formation_blueox"])]) for r in bench_rows]
+        cur.executemany(
+            "INSERT INTO box.location_set_dropped (set_id, pad_id, formation_blueox, slot_no, well_name, prev_location_id, n_legs, completed_lateral_ft, "
+            "target_tvd_ft, legs_geom, oil_eur, gas_eur, detail) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, extensions.ST_GeomFromText(%s, 4326), %s, %s, %s)",
+            [(sid, r["pad_id"], r["formation_blueox"], r["slot_no"], r["well_name"], plan[s["well_name"]][0], r["n_legs"], r["completed_lateral_ft"],
+              r["target_tvd_ft"], r["legs_wkt"], *gone[r["well_name"]], Jsonb(r["detail"] | {"well_name": r["well_name"]})) for r, s in drop])
+        lg = density["log"]
+        step_no: Counter = Counter()
+        rows = []
+        for r in lg.itertuples():
+            step_no[int(r.pad_id)] += 1
+            rows.append((sid, int(r.pad_id), step_no[int(r.pad_id)], r.bench, r.why, r.window, float(r.top_tvd_ft), int(r.laterals), float(r.per_section),
+                         float(r.cap_per_section), float(r.laterals_over), float(r.oil_eur_ft), int(r.wells_5mi), bool(r.put_back),
+                         nb[(int(r.pad_id), r.bench)]))
+        cur.executemany("INSERT INTO box.location_set_density (set_id, pad_id, step_no, formation_blueox, why, window_benches, top_tvd_ft, laterals, per_section, "
+                        "cap_per_section, laterals_over, oil_eur_ft, wells_5mi, put_back, sticks_dropped) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+                        "%s, %s, %s)", rows)
     cur.executemany(f"INSERT INTO box.location_set_dsu (set_id, {', '.join(_DSU_COLS)}) VALUES (%s, {', '.join(['%s'] * len(_DSU_COLS))})",
-                    [(sid, *[_py(r[c]) for c in _DSU_COLS]) for r in art["dsu_rows"]])
+                    [(sid, *[_py(r[c]) for c in _DSU_COLS]) for r in dsu_rows])
     cur.executemany(f"INSERT INTO box.location_set_bench (set_id, spacing_basis, rows_culled, {', '.join(_BENCH_COLS)}) VALUES (%s, %s, %s, "
                     f"{', '.join(['%s'] * len(_BENCH_COLS))})",
-                    [(sid, Jsonb(r["spacing_basis"]), Jsonb(r["rows_culled"]), *[_py(r[c]) for c in _BENCH_COLS]) for r in art["bench_rows"]])
+                    [(sid, Jsonb(r["spacing_basis"]), Jsonb(r["rows_culled"]), *[_py(r[c]) for c in _BENCH_COLS]) for r in bench_rows])
     cur.executemany("INSERT INTO box.location_set_well (set_id, api10, formation_blueox, depth_ft, status, planned, screen, geom) VALUES (%s, %s, %s, %s, %s, %s, "
                     "%s, extensions.ST_GeomFromText(%s, 4326))",
                     [(sid, k, w["formation_blueox"], w["depth_ft"], w["status"], w["planned"], w["screen"], w["wkt"]) for k, w in art["wells"].items()])
+    art["stored_counts"] = counts
     return int(sid), xw
 
 
-def verify_set(cur, sid: int, art: dict, xw: dict, check: int | None) -> list[str]:
+def verify_set(cur, sid: int, art: dict, xw: dict, check: int | None, density: dict | None = None) -> list[str]:
     """Identity checks on the stored set, then DSUs regenerated from the STORED rows against the stored sticks."""
     q, basin, bad = cur.execute, art["basin"], []
 
@@ -354,8 +432,19 @@ def verify_set(cur, sid: int, art: dict, xw: dict, check: int | None) -> list[st
             bad.append(msg)
 
     n = {t: q(f"SELECT count(*) FROM box.{t} WHERE set_id = %s", (sid,)).fetchone()[0] for t in ("location_stick", "location_set_dsu", "location_set_bench", "location_set_well")}
-    c = art["counts"]
-    ck(n["location_stick"] == c["sticks"], f"box.location_stick rows = generated sticks ({n['location_stick']:,} = {c['sticks']:,})")
+    c = art.get("stored_counts", art["counts"])
+    if density is None:
+        ck(n["location_stick"] == c["sticks"], f"box.location_stick rows = generated sticks ({n['location_stick']:,} = {c['sticks']:,})")
+    else:
+        g = q("SELECT count(*), count(prev_location_id), (SELECT count(*) FROM box.location_set_density WHERE set_id = %s), "
+              "(SELECT coalesce(sum(sticks_dropped), 0) FROM box.location_set_density WHERE set_id = %s AND NOT put_back) FROM box.location_set_dropped "
+              "WHERE set_id = %s", (sid, sid, sid)).fetchone()
+        ck(n["location_stick"] == c["sticks"] == c["candidates"]["sticks"] - len(density["dropped"]) and g[0] == len(density["dropped"]),
+           f"stick rows = candidates - dropped by the density step ({n['location_stick']:,} = {c['candidates']['sticks']:,} - {g[0]:,})")
+        ck(g[2] == len(density["log"]) and g[3] == g[0], f"density log rows = the step's log ({g[2]:,}); the rows that gave way hold every dropped stick ({g[3]:,})")
+        ck(g[1] == xw["density_dropped_carried"], f"dropped candidates that were a location of the previous set: {g[1]:,} (they stop); never a location: {g[0] - g[1]:,}")
+        ck(q("SELECT count(*) FROM box.location_set_dropped d JOIN box.location l ON l.location_id = d.prev_location_id WHERE d.set_id = %s AND l.last_seen_set = %s",
+             (sid, sid)).fetchone()[0] == 0, "no dropped candidate's location is marked as seen in this set")
     ck(n["location_set_dsu"] == c["dsus"] and n["location_set_bench"] == c["dsu_bench"] and n["location_set_well"] == c["wells_read"],
        f"DSU / DSU x bench / well rows = generated ({n['location_set_dsu']:,} / {n['location_set_bench']:,} / {n['location_set_well']:,})")
     seen = q("SELECT count(*), count(*) FILTER (WHERE first_seen_set = %s), min(location_id) FROM box.location WHERE source = 'box_sticks' AND last_seen_set = %s",
@@ -397,6 +486,9 @@ def verify_set(cur, sid: int, art: dict, xw: dict, check: int | None) -> list[st
     stored: dict[int, list] = {}
     for pid, det in q("SELECT pad_id, detail FROM box.location_stick WHERE set_id = %s AND pad_id = ANY(%s)", (sid, pads)).fetchall():
         stored.setdefault(pid, []).append(det)
+    if density is not None:  # the generator's output of a DSU = its stored sticks + the candidates the density step dropped
+        for pid, det in q("SELECT pad_id, detail FROM box.location_set_dropped WHERE set_id = %s AND pad_id = ANY(%s)", (sid, pads)).fetchall():
+            stored.setdefault(pid, []).append(det)
     link, cfg, diffs, t0 = reads.link_fn(), reads.default_cfg(basin), [], time.time()
     for pid in pads:
         d = store.rebuild_dsu(basin, tr(shapely.from_wkt(poly[pid]), to_work), drows[pid], brows.get(pid, []), wl, stored.get(pid, []))
@@ -404,13 +496,14 @@ def verify_set(cur, sid: int, art: dict, xw: dict, check: int | None) -> list[st
         # stored names carry the slot; compare on the generator's own name kept in detail
         a = [dict(s, well_name=s["generator_name"]) for s in stored.get(pid, [])]
         diffs += [f"{pid} {x}" for x in store.diff_sticks(a, res.sticks)]
-    ck(not diffs, f"{len(pads):,} DSUs regenerated from the stored rows give the stored sticks ({len(diffs)} differences, {time.time() - t0:.0f} s)")
+    ck(not diffs, f"{len(pads):,} DSUs regenerated from the stored rows give the stored sticks{'' if density is None else ' + the dropped candidates'} "
+                  f"({len(diffs)} differences, {time.time() - t0:.0f} s)")
     for x in diffs[:10]:
         print(f"         {x}", flush=True)
     return bad
 
 
-def cmd_store(run: Path, basin: str, go: bool, check: int | None, backtest: Path | None, notes: str | None) -> int:
+def cmd_store(run: Path, basin: str, go: bool, check: int | None, backtest: Path | None, notes: str | None, density: Path | None = None) -> int:
     from etl.db import get_connection
 
     art = pd.read_pickle(run / f"set_{basin}.pkl")
@@ -418,6 +511,7 @@ def cmd_store(run: Path, basin: str, go: bool, check: int | None, backtest: Path
     for s in art["sticks"]:
         s["generator_name"] = s["well_name"]
     bt = {} if backtest is None else {"source": backtest.as_posix(), "sha256": _sha_file(backtest), "summary": json.loads(backtest.read_text(encoding="utf-8"))}
+    dens = None if density is None else read_density(density, basin)
     if go and (man["code_dirty"] or man["narvi_installed"] != man["narvi_sha"] or not bt):
         raise SystemExit("refusing --go: the run was built from a dirty tree, the installed narvi is not the pinned commit, or no --backtest was given")
     conn = get_connection()
@@ -427,9 +521,11 @@ def cmd_store(run: Path, basin: str, go: bool, check: int | None, backtest: Path
             if cur.execute("SELECT to_regclass('box.location_set')").fetchone()[0] is None:
                 raise SystemExit("box.location_set does not exist here: sql/73 is not applied")
             t0 = time.time()
-            sid, xw = write_set(cur, art, bt, notes)
-            print(f"set {sid} ({basin}, {art['generator_version']}): {art['counts']['sticks']:,} sticks; ids {xw} ({time.time() - t0:.0f} s)", flush=True)
-            bad = verify_set(cur, sid, art, xw, check)
+            if dens is not None and cur.execute("SELECT to_regclass('box.location_set_dropped')").fetchone()[0] is None:
+                raise SystemExit("box.location_set_dropped does not exist here: sql/83 is not applied")
+            sid, xw = write_set(cur, art, bt, notes, dens)
+            print(f"set {sid} ({basin}, {art['generator_version']}): {art['stored_counts']['sticks']:,} sticks; ids {xw} ({time.time() - t0:.0f} s)", flush=True)
+            bad = verify_set(cur, sid, art, xw, check, dens)
             if bad or not go:
                 conn.rollback()
                 print(f"ROLLED BACK ({len(bad)} check(s) failed)" if bad else "dry run: ROLLED BACK (pass --go to keep it)", flush=True)
@@ -470,7 +566,15 @@ def flip_record(cur, sid: int) -> tuple[list[str], dict]:
     ck(all(q("SELECT superseded_by FROM box.location_set WHERE set_id = %s", (p,)).fetchone()[0] == sid for p in prev), f"previous {basin} record(s) {prev} superseded by {sid}")
     after = q("SELECT md5(string_agg(set_id::text || location_id::text || well_name || target_tvd_ft::text, '' ORDER BY set_id, location_id)) FROM box.location_stick").fetchone()[0]
     ck(before == after, "no stick row changed")
-    return bad, {"basin": basin, "previous": prev}
+    # a flow-unit screen (sql/81) belongs to the set it scored: once another set is the record its flags are not the record's.
+    # erebor reads the record screen by location id, so a carried stick would keep the old set's flag. Its rows are kept.
+    retired: list[int] = []
+    if q("SELECT to_regclass('box.stick_screen')").fetchone()[0] is not None:
+        retired = [int(r[0]) for r in q("UPDATE box.stick_screen SET is_record = false WHERE basin = %s AND is_record AND set_id <> %s RETURNING screen_id",
+                                        (basin, sid)).fetchall()]
+        left = q("SELECT count(*) FROM box.stick_screen n JOIN box.location_set t USING (set_id) WHERE n.is_record AND NOT t.is_record").fetchone()[0]
+        ck(left == 0, f"no record flow-unit screen is left on a set that is not the record (retired here: {retired or 'none'})")
+    return bad, {"basin": basin, "previous": prev, "screens_retired": retired}
 
 
 def cmd_record(sid: int, go: bool) -> int:
@@ -507,6 +611,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--check", type=int, default=None, help="regenerate only N DSUs from the stored rows (default: every DSU)")
     s.add_argument("--backtest", type=Path, default=None, help="the back-test summary json of this generator on this pull (required with --go)")
     s.add_argument("--notes", default=None)
+    s.add_argument("--density", type=Path, default=None, help="the density step's folder for this basin: its dropped candidates are not stored as sticks (sql/83)")
     r = sub.add_parser("record")
     r.add_argument("--set-id", required=True, type=int)
     r.add_argument("--go", action="store_true", help="commit (explicit authorization required); default is a rolled-back dry run")
@@ -519,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "generate":
         generate(a.run, a.basin, a.limit)
         return 0
-    return cmd_store(a.run, a.basin, a.go, a.check, a.backtest, a.notes)
+    return cmd_store(a.run, a.basin, a.go, a.check, a.backtest, a.notes, a.density)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,198 @@
+{
+ "rule": "pool_live_1",
+ "basin": "midland",
+ "lists": {
+  "WCA_1": {
+   "tags": [
+    "WCA_1"
+   ],
+   "rows": 7390
+  },
+  "WCB_1": {
+   "tags": [
+    "WCB_1"
+   ],
+   "rows": 6712
+  },
+  "WCB_2": {
+   "tags": [
+    "WCB_2"
+   ],
+   "rows": 2444
+  },
+  "WCC": {
+   "tags": [
+    "WCC"
+   ],
+   "rows": 623
+  },
+  "WCD": {
+   "tags": [
+    "WCD"
+   ],
+   "rows": 1059
+  },
+  "MS": {
+   "tags": [
+    "MS"
+   ],
+   "rows": 1720
+  },
+  "JM": {
+   "tags": [
+    "JM"
+   ],
+   "rows": 1886
+  },
+  "LSSH": {
+   "tags": [
+    "LSSH"
+   ],
+   "rows": 5552
+  },
+  "DEAN": {
+   "tags": [
+    "DEAN"
+   ],
+   "rows": 1043
+  }
+ },
+ "summary": [
+  {
+   "list": "WCA_1",
+   "old": 7575,
+   "new": 7390,
+   "kept": 7186,
+   "left": 389,
+   "joined": 204,
+   "joined_new_wells": 33,
+   "joined_from_no_list": 33,
+   "joined_from_other_lists": 138,
+   "left_not_live": 5,
+   "turnover_pct": 7.8
+  },
+  {
+   "list": "WCB_1",
+   "old": 6646,
+   "new": 6712,
+   "kept": 6259,
+   "left": 387,
+   "joined": 453,
+   "joined_new_wells": 30,
+   "joined_from_no_list": 52,
+   "joined_from_other_lists": 371,
+   "left_not_live": 17,
+   "turnover_pct": 12.6
+  },
+  {
+   "list": "WCB_2",
+   "old": 2157,
+   "new": 2444,
+   "kept": 2131,
+   "left": 26,
+   "joined": 313,
+   "joined_new_wells": 26,
+   "joined_from_no_list": 15,
+   "joined_from_other_lists": 272,
+   "left_not_live": 1,
+   "turnover_pct": 15.7
+  },
+  {
+   "list": "WCC",
+   "old": 614,
+   "new": 623,
+   "kept": 587,
+   "left": 27,
+   "joined": 36,
+   "joined_new_wells": 2,
+   "joined_from_no_list": 10,
+   "joined_from_other_lists": 24,
+   "left_not_live": 0,
+   "turnover_pct": 10.3
+  },
+  {
+   "list": "WCD",
+   "old": 996,
+   "new": 1059,
+   "kept": 980,
+   "left": 16,
+   "joined": 79,
+   "joined_new_wells": 24,
+   "joined_from_no_list": 48,
+   "joined_from_other_lists": 7,
+   "left_not_live": 0,
+   "turnover_pct": 9.5
+  },
+  {
+   "list": "MS",
+   "old": 1681,
+   "new": 1720,
+   "kept": 1668,
+   "left": 13,
+   "joined": 52,
+   "joined_new_wells": 18,
+   "joined_from_no_list": 32,
+   "joined_from_other_lists": 2,
+   "left_not_live": 1,
+   "turnover_pct": 3.9
+  },
+  {
+   "list": "JM",
+   "old": 1702,
+   "new": 1886,
+   "kept": 1669,
+   "left": 33,
+   "joined": 217,
+   "joined_new_wells": 41,
+   "joined_from_no_list": 17,
+   "joined_from_other_lists": 159,
+   "left_not_live": 0,
+   "turnover_pct": 14.7
+  },
+  {
+   "list": "LSSH",
+   "old": 5680,
+   "new": 5552,
+   "kept": 5453,
+   "left": 227,
+   "joined": 99,
+   "joined_new_wells": 12,
+   "joined_from_no_list": 51,
+   "joined_from_other_lists": 36,
+   "left_not_live": 3,
+   "turnover_pct": 5.7
+  },
+  {
+   "list": "DEAN",
+   "old": 929,
+   "new": 1043,
+   "kept": 914,
+   "left": 15,
+   "joined": 129,
+   "joined_new_wells": 35,
+   "joined_from_no_list": 21,
+   "joined_from_other_lists": 73,
+   "left_not_live": 0,
+   "turnover_pct": 15.5
+  }
+ ],
+ "carried_cards": 31,
+ "built_at": "2026-12-19T14:54:17-06:00",
+ "code_sha": "bb0aadaf9d2cd441c8856f8af5a2980d1a3b3c52-dirty",
+ "old_dir": "docs/box/pool-midland-2026-10-31",
+ "production_through": "2026-10-01",
+ "tag_run_id": 43,
+ "n_live": 29314,
+ "sha256": {
+  "WCA_1": "51e2ad9ce3abfcc3d56f50d04ea566eea57c6d0ee310e582d70ae607248e7aa8",
+  "WCB_1": "dc77fb9493028811ab5b8534f720170eb11542aec7c01b16bb48d2b5f9bb2c94",
+  "WCB_2": "dc610397d31b46619f2794c56718aa1335f874100e5560c1e99f85c979fab9ec",
+  "WCC": "ba8b0b5d0ba05cd80c77bd35ae35fd8e1606240f71dadd168497483e78b28cd2",
+  "WCD": "865e7e13a6950eeab7df1cb187bee4134789cb29890b7b706197764024838030",
+  "MS": "994c342965e474d141efb84f53501963cb62b1dd5ba57343239772dda22ffde2",
+  "JM": "f1f4f908a7b62e17d1a04f2863081f2d05fa45397faa57953f9ef1b2980a2576",
+  "LSSH": "ecdc1b4d6d7d02c714d9aca85796f85ece201ae5212da4bf9923576c087aac86",
+  "DEAN": "2a5b5c7bdf149b7da6485b415467525624761b675e945ec1f5395799aa47a3dc"
+ },
+ "exclusions": "docs/box/exclusions.csv applied by the readers at load, not here"
+}

@@ -99,10 +99,13 @@ def test_a_novi_builds_cache_key_is_unchanged_and_a_box_build_cannot_reuse_it():
 
 
 def test_both_builds_take_the_source_and_augment_refuses_a_box_run():
-    assert 'pr.universe(conn, a.benches, source=getattr(a, "source", pr.SOURCE_NOVI))' in inspect.getsource(bpr.cmd_build)
+    # both builds read the universe through read_universe: the record stick set, live or (a candidate set) in the rehearsal container
+    assert 'read_universe(conn, a.benches, getattr(a, "source", pr.SOURCE_NOVI), getattr(a, "box_db", "live"))' in inspect.getsource(bpr.cmd_build)
+    ru = inspect.getsource(bpr.read_universe)
+    assert "return pr.universe(conn, groups, source=source)" in ru and "return pr.universe(box, groups, source=source)" in ru
     assert "run.update(box_stick_provenance(u))" in inspect.getsource(bpr.cmd_build)
     m = inspect.getsource(mid.cmd_build)
-    assert "pr.universe(conn, a.groups, source=a.source)" in m and "run.update(pud.box_stick_provenance(u))" in m
+    assert "pud.read_universe(conn, a.groups, a.source, a.box_db)" in m and "run.update(pud.box_stick_provenance(u))" in m
     assert "does not apply to a run on BOX sticks" in inspect.getsource(bpr.cmd_augment)
     for mod in (bpr, mid):
         assert '"--source", choices=pr.BUILD_SOURCES, default=pr.SOURCE_BOX' in inspect.getsource(mod.main)

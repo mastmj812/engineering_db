@@ -1,0 +1,260 @@
+{
+ "rule": "pool_live_1",
+ "basin": "delaware",
+ "lists": {
+  "WCA": {
+   "tags": [
+    "WCA_1",
+    "WCA_2",
+    "WCXY"
+   ],
+   "rows": 12409
+  },
+  "BS2_S": {
+   "tags": [
+    "BS2_S"
+   ],
+   "rows": 4880
+  },
+  "WCB_1": {
+   "tags": [
+    "WCB_1"
+   ],
+   "rows": 1978
+  },
+  "WCB_2": {
+   "tags": [
+    "WCB_2"
+   ],
+   "rows": 1437
+  },
+  "WCC": {
+   "tags": [
+    "WCC"
+   ],
+   "rows": 1015
+  },
+  "BS1_S": {
+   "tags": [
+    "BS1_S"
+   ],
+   "rows": 1214
+  },
+  "BS2_C": {
+   "tags": [
+    "BS2_C"
+   ],
+   "rows": 703
+  },
+  "BS3_S": {
+   "tags": [
+    "BS3_S"
+   ],
+   "rows": 2943
+  },
+  "BS3_C": {
+   "tags": [
+    "BS3_C"
+   ],
+   "rows": 1715
+  },
+  "AVA_0": {
+   "tags": [
+    "AVA_0"
+   ],
+   "rows": 614
+  },
+  "AVA_1": {
+   "tags": [
+    "AVA_1"
+   ],
+   "rows": 675
+  },
+  "AVA_2": {
+   "tags": [
+    "AVA_2"
+   ],
+   "rows": 527
+  }
+ },
+ "summary": [
+  {
+   "list": "WCA",
+   "old": 12340,
+   "new": 12409,
+   "kept": 11938,
+   "left": 402,
+   "joined": 471,
+   "joined_new_wells": 65,
+   "joined_from_no_list": 103,
+   "joined_from_other_lists": 303,
+   "left_not_live": 8,
+   "turnover_pct": 7.1
+  },
+  {
+   "list": "BS2_S",
+   "old": 4388,
+   "new": 4880,
+   "kept": 4271,
+   "left": 117,
+   "joined": 609,
+   "joined_new_wells": 59,
+   "joined_from_no_list": 122,
+   "joined_from_other_lists": 428,
+   "left_not_live": 6,
+   "turnover_pct": 16.5
+  },
+  {
+   "list": "WCB_1",
+   "old": 1829,
+   "new": 1978,
+   "kept": 1804,
+   "left": 25,
+   "joined": 174,
+   "joined_new_wells": 16,
+   "joined_from_no_list": 23,
+   "joined_from_other_lists": 135,
+   "left_not_live": 0,
+   "turnover_pct": 10.9
+  },
+  {
+   "list": "WCB_2",
+   "old": 1193,
+   "new": 1437,
+   "kept": 1162,
+   "left": 31,
+   "joined": 275,
+   "joined_new_wells": 16,
+   "joined_from_no_list": 46,
+   "joined_from_other_lists": 213,
+   "left_not_live": 0,
+   "turnover_pct": 25.6
+  },
+  {
+   "list": "WCC",
+   "old": 1118,
+   "new": 1015,
+   "kept": 892,
+   "left": 226,
+   "joined": 123,
+   "joined_new_wells": 9,
+   "joined_from_no_list": 86,
+   "joined_from_other_lists": 28,
+   "left_not_live": 0,
+   "turnover_pct": 31.2
+  },
+  {
+   "list": "BS1_S",
+   "old": 1170,
+   "new": 1214,
+   "kept": 1055,
+   "left": 115,
+   "joined": 159,
+   "joined_new_wells": 11,
+   "joined_from_no_list": 16,
+   "joined_from_other_lists": 132,
+   "left_not_live": 0,
+   "turnover_pct": 23.4
+  },
+  {
+   "list": "BS2_C",
+   "old": 717,
+   "new": 703,
+   "kept": 589,
+   "left": 128,
+   "joined": 114,
+   "joined_new_wells": 11,
+   "joined_from_no_list": 25,
+   "joined_from_other_lists": 78,
+   "left_not_live": 1,
+   "turnover_pct": 33.8
+  },
+  {
+   "list": "BS3_S",
+   "old": 3053,
+   "new": 2943,
+   "kept": 2595,
+   "left": 458,
+   "joined": 348,
+   "joined_new_wells": 31,
+   "joined_from_no_list": 66,
+   "joined_from_other_lists": 251,
+   "left_not_live": 5,
+   "turnover_pct": 26.4
+  },
+  {
+   "list": "BS3_C",
+   "old": 1828,
+   "new": 1715,
+   "kept": 1518,
+   "left": 310,
+   "joined": 197,
+   "joined_new_wells": 22,
+   "joined_from_no_list": 20,
+   "joined_from_other_lists": 155,
+   "left_not_live": 4,
+   "turnover_pct": 27.7
+  },
+  {
+   "list": "AVA_0",
+   "old": 480,
+   "new": 614,
+   "kept": 452,
+   "left": 28,
+   "joined": 162,
+   "joined_new_wells": 5,
+   "joined_from_no_list": 111,
+   "joined_from_other_lists": 46,
+   "left_not_live": 1,
+   "turnover_pct": 39.6
+  },
+  {
+   "list": "AVA_1",
+   "old": 653,
+   "new": 675,
+   "kept": 592,
+   "left": 61,
+   "joined": 83,
+   "joined_new_wells": 18,
+   "joined_from_no_list": 15,
+   "joined_from_other_lists": 50,
+   "left_not_live": 0,
+   "turnover_pct": 22.1
+  },
+  {
+   "list": "AVA_2",
+   "old": 545,
+   "new": 527,
+   "kept": 471,
+   "left": 74,
+   "joined": 56,
+   "joined_new_wells": 9,
+   "joined_from_no_list": 4,
+   "joined_from_other_lists": 43,
+   "left_not_live": 0,
+   "turnover_pct": 23.9
+  }
+ ],
+ "carried_cards": 48,
+ "built_at": "2026-12-19T14:53:55-06:00",
+ "code_sha": "bb0aadaf9d2cd441c8856f8af5a2980d1a3b3c52-dirty",
+ "old_dir": "docs/box/pool-2026-10-26",
+ "production_through": "2026-10-01",
+ "tag_run_id": 43,
+ "n_live": 32203,
+ "sha256": {
+  "WCA": "65aa7b7f6e62ac14936ae145bbc478bc72ee15ad92be65495b16e94669e2e44d",
+  "BS2_S": "7eb77e90638e3d6ed019d87409d28814322d00c5891d51d706acc9767fb47054",
+  "WCB_1": "12097bb32aefaf22ee3590a61ee95bfcd223bb5932b8bbef8fc0831f0b2478e6",
+  "WCB_2": "91cf0113fa44358c7fa7ea2d88a09b03fd28987adf0632263787f811ea1062a9",
+  "WCC": "cb60f204f1eadd53b567a808b3fd20a6aad41e317bc3a37b66de963cc38ef5bc",
+  "BS1_S": "4b54e9626643e1ae260db90bf19246c41eae0812c2cdae678da069fe988ed83c",
+  "BS2_C": "73ddda59d76eccf25c90e8dca1c458b678b1675f933e795f312e10c9ccfd1645",
+  "BS3_S": "cb18852b3736c40e72b809e7959247fb870477f90384bedcfc12da0b6f999e03",
+  "BS3_C": "33a3f292039abbe6f2a0f606fa14f89859c87b61392dc0cc1a8c83748c270ffa",
+  "AVA_0": "19d6d344bc3bcc12f154777e11afa4d60081829b8173879c77d041ab5e0dd524",
+  "AVA_1": "11229a6ec3cb3ce2bd4522fa2b41c7fd9471765694911e93eea5a2f3f9d02e87",
+  "AVA_2": "2be157b6a8543eefd821b36337525a444124dc06fa7e315bca756066bec11a43"
+ },
+ "exclusions": "docs/box/exclusions.csv applied by the readers at load, not here"
+}
