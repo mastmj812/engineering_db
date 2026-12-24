@@ -82,8 +82,11 @@ COMMENT ON TABLE box_econ.box_pud_econ IS
     'uptime-free BOX volumes (D63 / D81: his own factor or BOX''s published F(k), never both). oil_eur / gas_eur / ll_ft = what he priced, '
     'echoed for the tie-out view. A screen like Novi''s NPV columns, not authoritative economics inside this stack. See sql/61.';
 COMMENT ON COLUMN box_econ.box_pud_econ.downtime_basis IS
-    'steven_downtime_factor = BOX uptime-free volumes x his own downtime factor; box_calendar_factor = x box.forecast_run.calendar_factor F(k). '
-    'Required: D63 forbids applying both and the row must say which.';
+    'Which downtime treatment priced the uptime-free BOX volumes. steven_downtime_factor = his own flat downtime factor. '
+    'box_calendar_factor = the published BOX F(k): on a run of the December 2026 refresh (sql/83) the paired F(k) per basin and '
+    'formation_blueox (box.forecast_run.disclosure, key calendar_factor_paired_26), oil and gas separate, water following oil, '
+    'uncapped; on an earlier run box.forecast_run.calendar_factor. Required: D63 forbids applying two treatments and the row must '
+    'say which.';
 COMMENT ON COLUMN box_econ.box_pud_econ.oil_eur IS
     'The oil EUR (bbl) of the BOX curve as LOADED, before any downtime factor (a downtime factor scales volumes, not the curve); '
     'the tie-out view compares it with box.pud_forecast_stream.eur. Same for gas_eur (mcf).';

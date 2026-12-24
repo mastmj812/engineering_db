@@ -3429,7 +3429,7 @@ Steven's economics on BOX forecasts (contract table, plan step 7d; D13 display-o
 | `coverage` | text |  |
 | `deck_id` | text |  |
 | `assumption_set_id` | text |  |
-| `downtime_basis` | text | steven_downtime_factor = BOX uptime-free volumes x his own downtime factor; box_calendar_factor = x box.forecast_run.calendar_factor F(k). Required: D63 forbids applying both and the row must say which. |
+| `downtime_basis` | text | Which downtime treatment priced the uptime-free BOX volumes. steven_downtime_factor = his own flat downtime factor. box_calendar_factor = the published BOX F(k): on a run of the December 2026 refresh (sql/83) the paired F(k) per basin and formation_blueox (box.forecast_run.disclosure, key calendar_factor_paired_26), oil and gas separate, water following oil, uncapped; on an earlier run box.forecast_run.calendar_factor. Required: D63 forbids applying two treatments and the row must say which. |
 | `wti` | double precision |  |
 | `hh` | double precision |  |
 | `pv0_mm` | double precision |  |
