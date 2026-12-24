@@ -1,4 +1,4 @@
-"""Apply sql/85: the comment on box_econ.box_pud_econ.downtime_basis (comment only).
+"""Apply sql/86 (which replaces the wording of sql/85): the comment on box_econ.box_pud_econ.downtime_basis (comment only).
 
     python -m scripts.apply_box_econ_downtime_basis          everything runs, then ROLLBACK
     python -m scripts.apply_box_econ_downtime_basis --go     the same, then COMMIT and a read on a second connection
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from etl.db import get_connection
 
-SQL = Path(__file__).resolve().parents[1] / "sql" / "85_box_econ_downtime_basis.sql"
+SQL = Path(__file__).resolve().parents[1] / "sql" / "86_box_econ_downtime_basis_month24.sql"
 LABELS = ("steven_downtime_factor", "box_calendar_factor")
 _COMMENT = ("SELECT col_description(attrelid, attnum) FROM pg_attribute WHERE attrelid = 'box_econ.box_pud_econ'::regclass "
             "AND attname = 'downtime_basis'")
