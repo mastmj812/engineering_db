@@ -30,6 +30,16 @@ def note(today: date) -> str:
     return f"pruned {today.isoformat()}: stick, dsu, bench and well rows deleted; header kept"
 
 
+def inbound_rows(q, table: str, sets: list[int]) -> int | None:
+    """Rows of an outside table (one with a foreign key into the set tables, e.g. box.stick_screen_stick) that sit on the sets
+    to prune. They would be deleted by the cascade, so any such row blocks the prune: delete the screen first, as its own
+    decision. None (also blocking) when the table has no set_id column to count by."""
+    schema, _, name = table.rpartition(".")
+    if not q("SELECT 1 FROM information_schema.columns WHERE table_schema = %s AND table_name = %s AND column_name = 'set_id'", (schema or "public", name)).fetchone():
+        return None
+    return int(q(f"SELECT count(*) FROM {table} WHERE set_id = ANY (%s)", (sets,)).fetchone()[0])
+
+
 def child_counts(q, sets: list[int]) -> dict[str, dict[int, int]]:
     return {t: {int(s): int(n) for s, n in q(f"SELECT set_id, count(*) FROM {t} WHERE set_id = ANY (%s) GROUP BY 1", (sets,)).fetchall()} for t in CHILD_TABLES}
 
@@ -52,7 +62,8 @@ def prune(cur, sets: list[int], today: date) -> tuple[list[str], dict]:
         raise SystemExit(f"refused: {records} is a record set")
     ck(all(head[s][3] is not None for s in sets), f"every set to prune was superseded ({ {s: head[s][3] for s in sets} })")
     inbound = q(_INBOUND, (list(CHILD_TABLES), list(CHILD_TABLES))).fetchall()
-    ck(not inbound, f"no table outside the set tables references a row to be deleted ({inbound})")
+    blocking = [(t, name, ref, n) for t, name, ref in inbound if (n := inbound_rows(q, t, sets)) != 0]
+    ck(not blocking, f"no row outside the set tables references a row to be deleted ({blocking}; foreign keys looked at: {[r[1] for r in inbound]})")
     all_sets = q("SELECT count(*) FROM box.location_set").fetchone()[0]
     rec_before = q(_FINGERPRINT).fetchone()
     loc_before = q(_LOCATIONS).fetchone()
