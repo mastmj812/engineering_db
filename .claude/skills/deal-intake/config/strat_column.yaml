@@ -4,7 +4,7 @@
 # is the source of truth: change it there, then mirror here, and bump
 # strat_version. Used ONLY to resolve land-file formation phrases ("Top of
 # Wolfcamp Formation") into an allowed bench list — never to compute a depth.
-strat_version: 1
+strat_version: 2   # v2 2026-12-24: delaware group wolfcamp_xy (mirror it in the workbook)
 
 column:
   delaware: [AVA_0, AVA_1, AVA_2, BS1_S, BS2_C, BS2_S, BS3_C, BS3_S,
@@ -24,6 +24,9 @@ groups:
     bs2:         {aliases: [2nd bone spring, second bone spring],   benches: [BS2_C, BS2_S]}
     bs3:         {aliases: [3rd bone spring, third bone spring],    benches: [BS3_C, BS3_S]}
     wolfcamp:    {aliases: [wolfcamp],                              benches: [WCXY, WCA_1, WCA_2, WCB_1, WCB_2, WCC, WCD]}
+    # The XY sands as a bound of their own (2026-12-24: "Base of the Wolfcamp XY"
+    # -> COE = WCA_1 and below; it used to read as "Base of Wolfcamp"). Delaware only.
+    wolfcamp_xy: {aliases: [wolfcamp xy, wolfcamp x-y, wolfcamp x/y, wolfcamp x y, wcxy], benches: [WCXY]}
     wolfcamp_a:  {aliases: [wolfcamp a, wca],                       benches: [WCXY, WCA_1, WCA_2]}
     wolfcamp_b:  {aliases: [wolfcamp b, wcb],                       benches: [WCB_1, WCB_2]}
     wolfcamp_c:  {aliases: [wolfcamp c, wcc],                       benches: [WCC]}

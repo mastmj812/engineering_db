@@ -36,6 +36,13 @@ def test_bound_kinds():
     d = _b("Top of 3rd Bone Spring Sand")                     # digit in a formation phrase is not a depth
     assert (d.kind, d.edge, d.group) == ("strat", "top", "bs3")
     assert _b("Base of the Wolfcamp B").group == "wolfcamp_b"  # longest alias wins over "wolfcamp"
+    # 2026-12-24: the XY sands are their own bound, not "Base of Wolfcamp"
+    assert _b("Base of the Wolfcamp XY").group == "wolfcamp_xy"
+    assert strat.allowed_benches(_b("Base of the Wolfcamp XY"), _b("COE"), COL, "delaware") == [
+        "WCA_1", "WCA_2", "WCB_1", "WCB_2", "WCC", "WCD", "STRN", "BRNT", "MISS", "WDFD"]
+    assert _b("Top of Wolfcamp X-Y").group == "wolfcamp_xy"
+    assert _b("Base of the Wolfcamp A").group == "wolfcamp_a"
+    assert _b("Base of the Wolfcamp XY", "midland").group == "wolfcamp"   # no XY in the Midland column
     assert _b("see lease").kind == "unknown"
     assert _b("Top of Spraberry", "midland").group == "spraberry"
 

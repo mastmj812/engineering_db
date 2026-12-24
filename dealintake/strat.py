@@ -54,7 +54,7 @@ class Bound:
         if self.kind == "depth":
             return f"{self.depth_ft:,.0f} ft"
         if self.kind == "strat":
-            return f"{self.edge.title()} of {self.group.replace('_', ' ').title()}"
+            return f"{self.edge.title()} of {self.group.replace('_', ' ').title().replace(' Xy', ' XY')}"
         return {"surface": "Surface", "coe": "COE (unbounded below)", "missing": "—"}.get(
             self.kind, f"UNRESOLVED {self.text!r}")
 
