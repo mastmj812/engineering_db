@@ -804,7 +804,7 @@ COMMENT ON COLUMN curated.enverus_lateral_lines.lateral_geom IS
 -- restores the catalog entries, per the header rule.
 -- =============================================================================
 COMMENT ON MATERIALIZED VIEW curated.water_data_quality IS
-'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels: insufficient (<6 usable months) / measured (prop_share>=0.9 OR cv>=0.15) / calculated (prop_share<=0.1 AND cv<0.05) / indeterminate. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
+'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
 COMMENT ON COLUMN curated.water_data_quality.api10 IS
 '10-digit API well key; one row per distinct api10 in curated.production. PK / unique index.';
 COMMENT ON COLUMN curated.water_data_quality.n_prod_months IS
@@ -820,7 +820,15 @@ COMMENT ON COLUMN curated.water_data_quality.wor_median IS
 COMMENT ON COLUMN curated.water_data_quality.wor_cv IS
 'Coefficient of variation of monthly WOR (stddev/mean) over usable months. ~0 = water is a fixed multiple of oil (vendor-calculated); measured water runs ~0.4-0.5.';
 COMMENT ON COLUMN curated.water_data_quality.water_source IS
-'Classification of record (2026-08-17): insufficient | measured | calculated | indeterminate. Flag-only convention -- consumers badge/filter, never auto-exclude.';
+'Classification of record (2026-08-17; v2 2026-12-25 adds water tied to gas as calculated): insufficient | measured | calculated | indeterminate. Flag-only convention -- consumers badge/filter, never auto-exclude.';
+COMMENT ON COLUMN curated.water_data_quality.n_wgr_months IS
+'Months usable for the water / gas test: months_on_production 1-24 with gas >= 500 mcf AND water > 0.';
+COMMENT ON COLUMN curated.water_data_quality.wgr_mean IS
+'Mean monthly water / gas (water_per_month_bbl / gas_per_month_mcf) over those months, bbl/mcf. 0.970 = the vendor allocation on most Texas Delaware wells.';
+COMMENT ON COLUMN curated.water_data_quality.wgr_cv IS
+'Coefficient of variation of monthly water / gas (stddev/mean) over those months. ~0 = water is a fixed multiple of gas (vendor-calculated); with n_wgr_months >= 6 and water_prop_share <= 0.1, below 0.01 => water_source=calculated.';
+COMMENT ON COLUMN curated.water_data_quality.water_calc_basis IS
+'Which test called the water calculated: oil (flat water / oil) | gas (flat water / gas). NULL unless water_source=calculated.';
 
 -- =============================================================================
 -- 31 (part F) -- curated.intel_forecast_accuracy_vintage +

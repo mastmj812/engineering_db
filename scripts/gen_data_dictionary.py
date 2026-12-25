@@ -71,7 +71,7 @@ _CONSUMERS = {
     "curated.erebor_locations": "erebor map tiles, lasso selection, Highgrade population (the record BOX stick set + producing wells, with the nightly recon_status; BOX forecast values are joined at query time, NOT stored here); curated.box_scout_locations; land team direct GIS; narvi (producing wells only)",
     "curated.intel_forecast_accuracy": "erebor Accuracy tab, deal-intake inflation-band calibration",
     "curated.intel_forecast_accuracy_vintage": "vintage-over-vintage Novi calibration (superseded vintages vs accrued actuals)",
-    "curated.water_data_quality": "anduin water-stream provenance badge/filter (planned)",
+    "curated.water_data_quality": "anduin water-provenance badge / filter (synced to its wells); BOX and deal-intake water apply the same rule themselves (box/water11)",
     "vdr.daily": "anduin daily-production PDP forecasting (planned)",
     "box.bench_scope": "BOX batch (box/extent_report.py); Michael-owned scope list (plan D2)",
     "box.extent": "BOX TC areas + PUD forecasts (plan steps 4-7); geology round-trip (scripts/box_extents_import.py)",
