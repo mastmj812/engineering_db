@@ -1,11 +1,18 @@
 """Build curated.water_data_quality (Supabase) — sql/41.
 
+  0. Refuse if anything depends on the matview (sql/41 drops it CASCADE), and
+     keep the labels it holds now.
   1. sql/41 — the provenance matview (aggregate-only over curated.production;
-     no PostGIS, no CASCADE reach — nothing else depends on it yet).
+     no PostGIS).
   2. Validate: row-count identity (== distinct api10 in curated.production),
      unique-key integrity, label distribution vs the 2026-08-17 analysis
-     (TX 'calculated' ~0.8 of classifiable wells, NM ~0), and a
+     (TX 'calculated' ~0.8 of classifiable wells, NM ~0), the v2 rule (water
+     tied to gas is 'calculated', basis 'gas'; no such well is left 'measured'
+     or 'indeterminate'), the label moves against the matview it replaced
+     (v2 only moves measured / indeterminate -> calculated), and a
      REFRESH ... CONCURRENTLY smoke with timing.
+  3. sql/31 — comments (they die with the object; sql/41 carries its own, this
+     keeps the two files' text the one on live).
 
 Standalone nightly matview: refreshed via etl/db.py:_CURATED_MATVIEWS right
 after curated.production; NOT part of the quarterly intel chain.
@@ -37,12 +44,53 @@ def _exec(label: str, fname: str) -> None:
     print(f"    {label} done in {time.monotonic() - t0:.0f}s", flush=True)
 
 
+DEPENDENTS = """
+SELECT DISTINCT dn.nspname || '.' || d.relname
+FROM pg_depend p
+JOIN pg_rewrite r ON r.oid = p.objid
+JOIN pg_class d ON d.oid = r.ev_class
+JOIN pg_namespace dn ON dn.oid = d.relnamespace
+WHERE p.refobjid = 'curated.water_data_quality'::regclass
+  AND d.oid <> 'curated.water_data_quality'::regclass
+"""
+
+# v2: a well whose water is tied to gas (sql/41's own thresholds) must not be left measured / indeterminate
+GAS_TIED = "water_prop_share <= 0.1 AND n_wgr_months >= 6 AND wgr_cv < 0.01"
+
+# the only label moves v2 makes on unchanged production
+ALLOWED_MOVES = {("measured", "calculated"), ("indeterminate", "calculated")}
+
+
+def label_moves(before: dict[str, str], after: dict[str, str]) -> dict[tuple[str, str], int]:
+    """(old label, new label) -> wells, for wells in both whose label changed."""
+    out: dict[tuple[str, str], int] = {}
+    for a, old in before.items():
+        new = after.get(a)
+        if new is not None and new != old:
+            out[(old, new)] = out.get((old, new), 0) + 1
+    return out
+
+
 def main() -> None:
     t = time.monotonic()
-    print("[1/2] build curated.water_data_quality (sql/41)", flush=True)
+    print("[0/3] dependents + the labels held now", flush=True)
+    before: dict[str, str] = {}
+    conn = get_connection()
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            if cur.execute("SELECT to_regclass('curated.water_data_quality')").fetchone()[0] is not None:
+                deps = [r[0] for r in cur.execute(DEPENDENTS).fetchall()]
+                assert not deps, f"sql/41 drops the matview CASCADE and these depend on it: {deps}"
+                before = dict(cur.execute("SELECT api10, water_source FROM curated.water_data_quality").fetchall())
+    finally:
+        conn.close()
+    print(f"  no dependents; {len(before)} labels kept for the comparison", flush=True)
+
+    print("[1/3] build curated.water_data_quality (sql/41)", flush=True)
     _exec("water_data_quality", "41_water_data_quality.sql")
 
-    print("[2/2] validation", flush=True)
+    print("[2/3] validation", flush=True)
     conn = get_connection()
     try:
         conn.autocommit = True
@@ -96,6 +144,28 @@ def main() -> None:
             assert 0.5 < share < 0.95, f"TX calculated share {share:.2f} outside sanity band"
             print(f"  TX calculated share (classifiable, hz, FP>=2019): {share:.3f}", flush=True)
 
+            # v2: water tied to gas
+            basis = dict(cur.execute("SELECT water_calc_basis, COUNT(*) FROM curated.water_data_quality WHERE water_source = 'calculated' GROUP BY 1").fetchall())
+            assert set(basis) <= {"oil", "gas"}, f"calculated wells without a basis: {basis}"
+            stray = cur.execute("SELECT COUNT(*) FROM curated.water_data_quality WHERE water_source <> 'calculated' AND water_calc_basis IS NOT NULL").fetchone()[0]
+            left = cur.execute(f"SELECT COUNT(*) FROM curated.water_data_quality WHERE water_source IN ('measured', 'indeterminate') AND {GAS_TIED}").fetchone()[0]
+            bad_gas = cur.execute(f"SELECT COUNT(*) FROM curated.water_data_quality WHERE water_calc_basis = 'gas' AND NOT ({GAS_TIED})").fetchone()[0]
+            assert stray == 0 and left == 0 and bad_gas == 0, f"v2 rule: {stray} basis on a non-calculated well, {left} gas-tied wells left measured / indeterminate, {bad_gas} basis 'gas' off the rule"
+            print(f"  calculated by basis: {basis}; no gas-tied well left measured / indeterminate", flush=True)
+            for state, n in cur.execute(
+                "SELECT w.state, COUNT(*) FROM curated.water_data_quality q JOIN curated.wells_enriched w USING (api10) "
+                "WHERE q.water_calc_basis = 'gas' GROUP BY 1 ORDER BY 2 DESC"
+            ).fetchall():
+                print(f"    basis gas, {state}: {n}", flush=True)
+
+            if before:
+                after = dict(cur.execute("SELECT api10, water_source FROM curated.water_data_quality").fetchall())
+                moves = label_moves(before, after)
+                for (old, new), n in sorted(moves.items()):
+                    print(f"    {old:13} -> {new:13} {n}", flush=True)
+                assert set(moves) <= ALLOWED_MOVES, f"label moves other than measured / indeterminate -> calculated: {moves}"
+                print(f"  label moves vs the matview replaced: {sum(moves.values())} wells, all into calculated", flush=True)
+
             t0 = time.monotonic()
             cur.execute(
                 "REFRESH MATERIALIZED VIEW CONCURRENTLY curated.water_data_quality"
@@ -106,6 +176,9 @@ def main() -> None:
             )
     finally:
         conn.close()
+
+    print("[3/3] comments (sql/31)", flush=True)
+    _exec("comments", "31_comments.sql")
 
     print(f"all done in {time.monotonic() - t:.0f}s", flush=True)
 

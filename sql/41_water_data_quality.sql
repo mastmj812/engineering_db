@@ -26,7 +26,31 @@
 --   measured      water_prop_share >= 0.9 (operator share)  OR  wor_cv >= 0.15
 --                 (real month-to-month variance)
 --   calculated    water_prop_share <= 0.1 AND wor_cv < 0.05 (public + flat)
+--                 OR, since v2, water tied to gas (see v2 below)
 --   indeterminate everything between the bands
+--
+-- v2 (2026-12-25) -- WATER TIED TO GAS. v1 only caught water = k * OIL. The
+-- vendor also fills Texas water as a fixed multiple of GAS (0.970 bbl/mcf on
+-- most Delaware wells; a per-well constant elsewhere, 0.79-4.70 bbl/mcf on the
+-- Irion County wells that exposed it). Such a well's WOR moves every month
+-- with its GOR, so v1 called it 'measured' on wor_cv >= 0.15. The BOX record
+-- runs then took water analogs from it (328 Midland WCA_1 locations at 20-273
+-- bbl water per bbl oil). v2 adds a second 'calculated' test on the water /
+-- gas ratio over the same mop 1-24 window:
+--   calculated    water_prop_share <= 0.1 AND n_wgr_months >= 6
+--                 AND wgr_cv < 0.01      (water_calc_basis = 'gas')
+-- placed after the operator-share test (operator water stays measured) and
+-- before the variance test. The split is clean: live on 2026-12-25 the wells
+-- that fail sit below a CV of 0.001 and almost none between 0.001 and 0.05,
+-- so 0.01 is not a judgment call. Gas months need >= 500 mcf, so integer
+-- rounding of small volumes cannot fake or hide a constant ratio.
+-- Read-only count on live, 2026-12-25: 4,454 'measured' and 849
+-- 'indeterminate' wells become 'calculated'; no other label moves (a well
+-- with < 6 usable WOR months stays 'insufficient'). All-months instead of
+-- mop 1-24 would flag 158 fewer of these wells and 4 others; the window stays 1-24 so
+-- one well is judged on one window.
+-- New columns: n_wgr_months, wgr_mean, wgr_cv, water_calc_basis.
+--
 -- KNOWN LIMIT (v1, accepted): a re-filed WOR produces a piecewise-flat series
 -- whose CV can exceed the bands — such wells land indeterminate (or measured
 -- when the step is large). Report thinness, don't over-claim.
@@ -71,7 +95,10 @@ WITH stats AS (
         AVG(p.wor)                  FILTER (WHERE p.ok)     AS wor_mean,
         STDDEV_SAMP(p.wor)          FILTER (WHERE p.ok)     AS wor_sd,
         PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY p.wor)
-                                    FILTER (WHERE p.ok)     AS wor_median
+                                    FILTER (WHERE p.ok)     AS wor_median,
+        COUNT(*)                    FILTER (WHERE p.gas_ok) AS n_wgr_months,
+        AVG(p.wgr)                  FILTER (WHERE p.gas_ok) AS wgr_mean,
+        STDDEV_SAMP(p.wgr)          FILTER (WHERE p.gas_ok) AS wgr_sd
     FROM (
         SELECT
             api10,
@@ -80,7 +107,12 @@ WITH stats AS (
                 / NULLIF(oil_per_month_bbl, 0)    AS wor,
             (months_on_production BETWEEN 1 AND 24
              AND oil_per_month_bbl   > 0
-             AND water_per_month_bbl > 0)         AS ok
+             AND water_per_month_bbl > 0)         AS ok,
+            water_per_month_bbl::double precision
+                / NULLIF(gas_per_month_mcf, 0)    AS wgr,
+            (months_on_production BETWEEN 1 AND 24
+             AND gas_per_month_mcf  >= 500
+             AND water_per_month_bbl > 0)         AS gas_ok
         FROM curated.production
     ) p
     GROUP BY p.api10
@@ -98,9 +130,24 @@ SELECT
         WHEN s.water_prop_share >= 0.9                   THEN 'measured'
         WHEN s.water_prop_share <= 0.1
              AND s.wor_sd / NULLIF(s.wor_mean, 0) < 0.05 THEN 'calculated'
+        WHEN s.water_prop_share <= 0.1
+             AND s.n_wgr_months >= 6
+             AND s.wgr_sd / NULLIF(s.wgr_mean, 0) < 0.01 THEN 'calculated'
         WHEN s.wor_sd / NULLIF(s.wor_mean, 0) >= 0.15    THEN 'measured'
         ELSE 'indeterminate'
-    END AS water_source
+    END AS water_source,
+    s.n_wgr_months,
+    s.wgr_mean,
+    s.wgr_sd / NULLIF(s.wgr_mean, 0) AS wgr_cv,
+    -- which test called the water calculated (same order as the CASE above)
+    CASE
+        WHEN s.n_wor_months < 6 OR s.water_prop_share >= 0.9 THEN NULL
+        WHEN s.water_prop_share <= 0.1
+             AND s.wor_sd / NULLIF(s.wor_mean, 0) < 0.05 THEN 'oil'
+        WHEN s.water_prop_share <= 0.1
+             AND s.n_wgr_months >= 6
+             AND s.wgr_sd / NULLIF(s.wgr_mean, 0) < 0.01 THEN 'gas'
+    END AS water_calc_basis
 FROM stats s;
 
 CREATE UNIQUE INDEX uq_water_data_quality_api10
@@ -109,7 +156,7 @@ CREATE UNIQUE INDEX uq_water_data_quality_api10
 -- Comments here AND in sql/31 (part E) so either file restores the catalog
 -- entries after a rebuild (sql/39 precedent).
 COMMENT ON MATERIALIZED VIEW curated.water_data_quality IS
-'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels: insufficient (<6 usable months) / measured (prop_share>=0.9 OR cv>=0.15) / calculated (prop_share<=0.1 AND cv<0.05) / indeterminate. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
+'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
 COMMENT ON COLUMN curated.water_data_quality.api10 IS
 '10-digit API well key; one row per distinct api10 in curated.production. PK / unique index.';
 COMMENT ON COLUMN curated.water_data_quality.n_prod_months IS
@@ -125,4 +172,12 @@ COMMENT ON COLUMN curated.water_data_quality.wor_median IS
 COMMENT ON COLUMN curated.water_data_quality.wor_cv IS
 'Coefficient of variation of monthly WOR (stddev/mean) over usable months. ~0 = water is a fixed multiple of oil (vendor-calculated); measured water runs ~0.4-0.5.';
 COMMENT ON COLUMN curated.water_data_quality.water_source IS
-'Classification of record (2026-08-17): insufficient | measured | calculated | indeterminate. Flag-only convention -- consumers badge/filter, never auto-exclude.';
+'Classification of record (2026-08-17; v2 2026-12-25 adds water tied to gas as calculated): insufficient | measured | calculated | indeterminate. Flag-only convention -- consumers badge/filter, never auto-exclude.';
+COMMENT ON COLUMN curated.water_data_quality.n_wgr_months IS
+'Months usable for the water / gas test: months_on_production 1-24 with gas >= 500 mcf AND water > 0.';
+COMMENT ON COLUMN curated.water_data_quality.wgr_mean IS
+'Mean monthly water / gas (water_per_month_bbl / gas_per_month_mcf) over those months, bbl/mcf. 0.970 = the vendor allocation on most Texas Delaware wells.';
+COMMENT ON COLUMN curated.water_data_quality.wgr_cv IS
+'Coefficient of variation of monthly water / gas (stddev/mean) over those months. ~0 = water is a fixed multiple of gas (vendor-calculated); with n_wgr_months >= 6 and water_prop_share <= 0.1, below 0.01 => water_source=calculated.';
+COMMENT ON COLUMN curated.water_data_quality.water_calc_basis IS
+'Which test called the water calculated: oil (flat water / oil) | gas (flat water / gas). NULL unless water_source=calculated.';
