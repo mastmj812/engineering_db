@@ -112,6 +112,7 @@ def group_of(bench: str, formation_blueox: str) -> str:
 GAS_MIN_MCF = 500.0  # sql/41 v2: a month counts for the water / gas test at gas >= 500 mcf and water > 0
 GAS_MIN_MONTHS = 6
 GAS_CV_MAX = 0.01  # water / gas steadier than this = water is a fixed multiple of gas (vendor-calculated)
+WOR_CAP = 15.0  # Michael 2026-12-25: a well above this total water / total oil over its label months is not a water analog (any label)
 
 
 def wor_stats(rows: pd.DataFrame, asof: dt.date | None) -> pd.DataFrame:
@@ -127,6 +128,8 @@ def wor_stats(rows: pd.DataFrame, asof: dt.date | None) -> pd.DataFrame:
     d = pd.DataFrame({"api10": api[ok], "wor": water[ok] / oil[ok], "prop": r["prop"].astype(float).to_numpy()[ok]})
     g = d.groupby("api10")
     out = pd.DataFrame({"n_wor_months": g.size(), "water_prop_share": g["prop"].mean(), "wor_mean": g["wor"].mean(), "wor_sd": g["wor"].std(ddof=1)})
+    tot = pd.DataFrame({"api10": api[ok], "oil": oil[ok], "water": water[ok]}).groupby("api10")[["oil", "water"]].sum()
+    out["wor_total"] = tot["water"] / tot["oil"]  # total water / total oil over the same months: what a cohort's pooled ratio sees of the well
     if "gas" in r.columns:
         gas = pd.to_numeric(r["gas"], errors="coerce").fillna(0.0).to_numpy(float)
         gk = (gas >= GAS_MIN_MCF) & (water > 0)
@@ -188,6 +191,16 @@ def labels_asof(wells: pd.DataFrame, rows: pd.DataFrame, asof: dt.date | None, v
         else:
             out[a] = water_label(sc, 0.0, np.nan, np.nan, int(vm.get(a, 0)))
     return pd.Series(out, dtype=object)
+
+
+def over_cap_asof(wells: pd.DataFrame, rows: pd.DataFrame, asof: dt.date | None, cap: float = WOR_CAP) -> pd.DataFrame:
+    """The wells of `wells` whose total water / total oil over months 1-24 (oil > 0, water > 0) as of `asof` is above `cap`:
+    api10, state_code, n_wor_months, wor_total. Such a well made a normal well's water and very little oil; a cohort's pooled
+    ratio (total water over total oil) is lifted by it, and that ratio is applied to a location forecast as a normal oil well.
+    The production build leaves these wells out of BOTH pools, measured and whole (the calculated fallback)."""
+    st = wor_stats(rows, asof)
+    st = st[st["wor_total"] > cap]
+    return st.merge(wells[["api10", "state_code"]].astype({"state_code": str}), on="api10")[["api10", "state_code", "n_wor_months", "wor_total"]]
 
 
 def gas_tied_asof(wells: pd.DataFrame, rows: pd.DataFrame, asof: dt.date | None) -> pd.DataFrame:

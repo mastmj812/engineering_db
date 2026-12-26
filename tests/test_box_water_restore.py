@@ -50,3 +50,13 @@ def test_month_block_and_identity_sql():
     b = rs.month_block(7, 101, np.array([1.5, 0.25])).decode()
     assert b == "7\t101\twater\t1\t1.5\n7\t101\twater\t2\t0.25\n"
     assert "stream <> 'water'" in rs._OILGAS and "prox_factor, calibration" in rs._OILGAS and "sum(volume::numeric)" in rs._OILGAS_MONTHS
+
+
+def test_capped_analogs():
+    cand = rs.candidates(FC, XW)
+    new = {1: _rec(4.0, [("A", "measured"), ("D", "measured")]) | {"group": "G1"}, 2: _rec(20.0, [("A", "measured")]) | {"group": "G1"},
+           3: _rec(30.0, [("D", "measured")]) | {"group": "G2"}}
+    cap = {"cap": 15.0, "rule": "r", "by_group": {"G1": {"dropped": 1, "api10": ["Z"]}, "G2": {"dropped": 0, "api10": []}}}
+    assert rs.capped_analogs(new, cand, cap) == 0
+    cap["by_group"]["G1"]["api10"] = ["D"]  # left out of G1's pools; G2 may still use the same well (its own pool, its own test)
+    assert rs.capped_analogs(new, cand, cap) == 1

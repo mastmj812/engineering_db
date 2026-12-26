@@ -41,6 +41,12 @@ WCA_TX_CAVEAT = ("WCA in TX: the one-time holdout measured water ~15-17 % HIGH a
                  "-0.1 %); workup text only (D110)")
 
 
+WOR_CAP_RULE = (f"a pool well whose total water / total oil over months 1-24 on production (months with oil > 0 and water > 0, through the run's "
+                f"data-through) is above {w.WOR_CAP:g} is not a water analog, whatever its label: it is left out of the measured pool and of the "
+                "calculated fallback. Such wells made a normal well's water and very little oil; the cohort ratio is total water over total oil and "
+                "is applied to a location forecast as a normal oil well (Michael 2026-12-25; not part of the scored steps 11 / 12a)")
+
+
 def _git_sha() -> str:
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=True).stdout.strip()
@@ -60,6 +66,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     cov = dict(zip(A["universe"]["stick_id"].astype(int), A["universe"]["coverage"], strict=True))
     out: dict[int, dict[str, Any]] = {}
     gas_tied: dict[str, dict[str, int]] = {}
+    capped: dict[str, dict[str, Any]] = {}
     groups = tuple(a.groups.split(",")) if a.groups else w.GROUPS
     carried = load_carry(a.carry, a.carry_run, A, asof) if getattr(a, "carry", None) else {}
     conn = get_connection()
@@ -83,7 +90,12 @@ def cmd_build(a: argparse.Namespace) -> int:
                            "of_which_with_seller_water": int(sum(int(vm.get(x, 0)) >= 6 for x in gt["api10"])),
                            "still_measured": int((labels.reindex(gt["api10"]) == "measured").sum())}
             print(f"[{g}] pool {len(wells)}; water tied to gas {gas_tied[g]}", flush=True)
-            pm, pa, pf = bw.pool_asof(wells, labels, asof, None)
+            oc = w.over_cap_asof(wells, cls, asof)  # Michael 2026-12-25: no water analog above WOR_CAP total water / total oil
+            capped[g] = {"dropped": len(oc), "of_which_labelled_measured": int((labels.reindex(oc["api10"]) == "measured").sum()),
+                         "of_which_new_mexico": int((oc["state_code"] == w.NM).sum()), "highest": float(oc["wor_total"].max()) if len(oc) else None,
+                         "api10": sorted(oc["api10"])}
+            print(f"[{g}] above {w.WOR_CAP:g} water / oil, left out of both pools: { {k: v for k, v in capped[g].items() if k != 'api10'} }", flush=True)
+            pm, pa, pf = bw.pool_asof(wells, labels, asof, None, exclude=capped[g]["api10"])
             locs = [{k: loc[k] for k in ("api10", "x", "y", "lateral_ft", "spacing_ft", "fp_max")} for loc, _ in pairs]
             sel = w.select_many(locs, pm, pa, w.ac_label(g), a.workers, basin=basin)
             need = sorted({x for s in sel for x in s["api10s"]})
@@ -118,7 +130,8 @@ def cmd_build(a: argparse.Namespace) -> int:
             "data_through": str(asof), "groups": list(groups), "n": len(out), "n_carried": len(set(out) & set(carried)),
             "carry": str(a.carry) if getattr(a, "carry", None) else None,
             "wells_dirs": {g: str(run_wells.get(g) or w.GROUP_WELLS[g]) for g in groups},
-            "label_rule": "sql/41 v2 (water tied to gas is calculated; it beats seller water in Texas)", "gas_tied": gas_tied}
+            "label_rule": "sql/41 v2 (water tied to gas is calculated; it beats seller water in Texas)", "gas_tied": gas_tied,
+            "wor_cap": {"cap": w.WOR_CAP, "rule": WOR_CAP_RULE, "by_group": capped}}
     with open(a.out / "water.pkl", "wb") as fh:
         pickle.dump({"meta": meta, "water": out}, fh)
     print(f"wrote {a.out / 'water.pkl'}: {len(out)} locations ({time.time() - t0:.0f} s)", flush=True)

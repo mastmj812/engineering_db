@@ -190,3 +190,39 @@ def test_python_rule_matches_sql41():
     for f in ("scripts/box_water11.py", "dealintake/water.py"):  # both row queries feed the gas months, with the same floor
         q = " ".join((Path(__file__).resolve().parent.parent / f).read_text(encoding="utf-8").split())
         assert "(oil_per_month_bbl > 0 OR gas_per_month_mcf >= 500)" in q and "months_on_production BETWEEN 1 AND 24 AND water_per_month_bbl > 0" in q
+
+
+def _cap_rows():
+    rows = []
+    for i in range(12):
+        d = dt.date(2021, 1 + i, 1)
+        rows.append({"api10": "OK", "prod_date": d, "oil": 10_000.0, "water": 30_000.0 * (1 + 0.3 * (i % 2)), "prop": False, "gas": 20_000.0})
+        # HOT: a normal well's water and very little oil; one oil-free month does not count toward the ratio
+        rows.append({"api10": "HOT", "prod_date": d, "oil": 0.0 if i == 0 else 1_000.0, "water": 40_000.0, "prop": False, "gas": 5_000.0})
+        rows.append({"api10": "EDGE", "prod_date": d, "oil": 1_000.0, "water": 15_000.0, "prop": True, "gas": 0.0})
+    return pd.DataFrame(rows)
+
+
+def test_over_cap_asof():
+    r = _cap_rows()
+    wells = pd.DataFrame({"api10": ["OK", "HOT", "EDGE", "NONE"], "state_code": ["42", "30", "42", "42"]})
+    st = w.wor_stats(r, None).set_index("api10")
+    assert abs(st.loc["HOT", "wor_total"] - 40.0) < 1e-12 and st.loc["HOT", "n_wor_months"] == 11
+    assert abs(st.loc["OK", "wor_total"] - 3.45) < 1e-12
+    oc = w.over_cap_asof(wells, r, None)
+    assert list(oc["api10"]) == ["HOT"] and oc["state_code"].iloc[0] == "30"  # any state, any label; exactly at the cap stays
+    assert w.labels_asof(wells, r, None)["HOT"] == "measured"  # the label does not change: the cap is a pool rule
+    assert sorted(w.over_cap_asof(wells, r, None, cap=10.0)["api10"]) == ["EDGE", "HOT"]
+    assert w.WOR_CAP == 15.0
+
+
+def test_pool_asof_exclude():
+    from scripts import box_water11 as bw
+
+    wells = pd.DataFrame({"api10": ["A", "B", "C"], "x": [0.0, 1.0, 2.0], "y": [0.0, 0.0, 0.0], "first_month": [dt.date(2020, 1, 1)] * 3,
+                          "first_production_date": [dt.date(2020, 1, 15)] * 3, "lateral": [10_000.0] * 3, "spacing": [880.0] * 3, "state_code": ["42"] * 3})
+    labels = pd.Series({"A": "measured", "B": "measured", "C": "calculated"})
+    pm, pa, pf = bw.pool_asof(wells, labels, dt.date(2021, 1, 1), None)
+    assert list(pm["api10"]) == ["A", "B"] and list(pa["api10"]) == ["A", "B", "C"]
+    pm, pa, pf = bw.pool_asof(wells, labels, dt.date(2021, 1, 1), None, exclude=["B", "C"])
+    assert list(pm["api10"]) == ["A"] and list(pa["api10"]) == ["A"] and list(pf["api10"]) == ["A"]  # out of the fallback pool too
