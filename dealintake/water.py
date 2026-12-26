@@ -46,9 +46,11 @@ WHERE extensions.ST_DWithin(w.wellstick_geom::extensions.geography, u.g::extensi
   AND we.formation_blueox = %(bench)s
 """
 _CLS_SQL = """
-SELECT api10, prod_date, oil_per_month_bbl AS oil, water_per_month_bbl AS water, COALESCE(is_water_proprietary, FALSE) AS prop
+SELECT api10, prod_date, COALESCE(oil_per_month_bbl, 0) AS oil, water_per_month_bbl AS water, COALESCE(is_water_proprietary, FALSE) AS prop,
+       COALESCE(gas_per_month_mcf, 0) AS gas
 FROM curated.production
-WHERE api10 = ANY(%(a)s) AND months_on_production BETWEEN 1 AND 24 AND oil_per_month_bbl > 0 AND water_per_month_bbl > 0
+WHERE api10 = ANY(%(a)s) AND months_on_production BETWEEN 1 AND 24 AND water_per_month_bbl > 0
+  AND (oil_per_month_bbl > 0 OR gas_per_month_mcf >= 500)
 """
 _VDR_SQL = """
 SELECT api10, date_trunc('month', prod_date)::date AS month, sum(water_bbl) AS water FROM vdr.well_daily
@@ -76,7 +78,7 @@ def pool_frame(conn: Any, area: BaseGeometry, bench: str) -> pd.DataFrame:
     p["months"] = [w.month_index(f.replace(day=1), l) + 1 if l is not None else 0
                    for f, l in zip(p["first_production_date"], p["last_reported_month"], strict=True)]
     ids = list(p["api10"])
-    cls = pd.DataFrame(wh._rows(conn, _CLS_SQL, {"a": ids}), columns=["api10", "prod_date", "oil", "water", "prop"])
+    cls = pd.DataFrame(wh._rows(conn, _CLS_SQL, {"a": ids}), columns=["api10", "prod_date", "oil", "water", "prop", "gas"])
     vdr = pd.DataFrame(wh._rows(conn, _VDR_SQL, {"a": ids}), columns=["api10", "month", "water"])
     vdr["water"] = vdr["water"].astype(float)
     p["label"] = p["api10"].map(w.labels_asof(p, cls, None, w.vdr_months_asof(vdr, None)))

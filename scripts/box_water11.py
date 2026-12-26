@@ -50,11 +50,13 @@ WHERE r.is_record AND r.basin = 'delaware' AND f.coverage IN ('covered', 'covere
 """
 _RUN_SQL = "SELECT run_id FROM box.forecast_run WHERE is_record AND basin = 'delaware'"
 _CLS_SQL = """
-SELECT api10, prod_date, oil_per_month_bbl, water_per_month_bbl, COALESCE(is_water_proprietary, FALSE)
+SELECT api10, prod_date, COALESCE(oil_per_month_bbl, 0), water_per_month_bbl, COALESCE(is_water_proprietary, FALSE),
+       COALESCE(gas_per_month_mcf, 0)
 FROM curated.production
-WHERE api10 = ANY(%(a)s) AND months_on_production BETWEEN 1 AND 24 AND oil_per_month_bbl > 0 AND water_per_month_bbl > 0
-  AND prod_date <= %(last)s
+WHERE api10 = ANY(%(a)s) AND months_on_production BETWEEN 1 AND 24 AND water_per_month_bbl > 0
+  AND (oil_per_month_bbl > 0 OR gas_per_month_mcf >= 500) AND prod_date <= %(last)s
 """
+CLS_COLS = ["api10", "prod_date", "oil", "water", "prop", "gas"]  # box/water11.wor_stats: oil months and gas months (sql/41 v2)
 _SQL41_SQL = "SELECT api10, water_source FROM curated.water_data_quality WHERE api10 = ANY(%(a)s)"
 _VDR_SQL = """
 SELECT api10, date_trunc('month', prod_date)::date, sum(water_bbl)
@@ -73,7 +75,7 @@ def _chunks(ids: list[str], n: int = 5000) -> list[list[str]]:
 
 def pull_cls(conn: Any, ids: list[str]) -> pd.DataFrame:
     rows = [r for c in _chunks(ids) for r in rep._read(conn, _CLS_SQL, {"a": c, "last": w.LAST})]
-    return pd.DataFrame(rows, columns=["api10", "prod_date", "oil", "water", "prop"])
+    return pd.DataFrame(rows, columns=CLS_COLS)
 
 
 def pull_vdr(conn: Any) -> pd.DataFrame:

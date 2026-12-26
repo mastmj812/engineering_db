@@ -40,7 +40,7 @@ def run_group(conn: Any, run: Path, group: str, vdr: pd.DataFrame, workers: int 
     if not tgt_all["package_held_out"].astype(bool).all():
         raise RuntimeError(f"{group}: a holdout view carries a tuning package")
     ids_all = sorted(set(wells["api10"]) | set(tgt_all["api10"]))
-    cls = bw21._rows(conn, bw._CLS_SQL, ids_all, ["api10", "prod_date", "oil", "water", "prop"])
+    cls = bw21._rows(conn, bw._CLS_SQL, ids_all, bw.CLS_COLS)
     prod = rep.pull_production(conn, ids_all, LAST)
     meta = rep.pull_meta(conn, ids_all)
     ut = an.uturn_leg_spacing(conn, sorted(set(tgt_all["api10"])))

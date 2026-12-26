@@ -116,3 +116,77 @@ def test_water_production_tier_and_row():
         pass
     sel = {"source": "calculated_fallback", "thin": True, "radius_mi": 30.0, "api10s": ["1"] * 4, "n_eligible": 4, "nm_share": float("nan")}
     assert len(wp.flags(sel)) == 3 and wp.params({"alpha": 0.1, "beta": 0.0}, sel)["nm_share"] is None
+
+
+def test_sql41_label_gas_tied_v2():
+    # sql/41 v2: public water that is a fixed multiple of gas is calculated, tested after the oil test and before the variance test
+    assert w.sql41_label(12, 0.0, 0.40, n_wgr=12, wgr_cv=0.0005) == "calculated"  # the WOR moves with the GOR; the water / gas does not
+    assert w.sql41_label(12, 0.0, 0.40, n_wgr=5, wgr_cv=0.0005) == "measured"  # too few gas months to say
+    assert w.sql41_label(12, 0.0, 0.40, n_wgr=12, wgr_cv=0.01) == "measured"  # at the cut is not below it
+    assert w.sql41_label(12, 0.0, 0.10, n_wgr=12, wgr_cv=0.0005) == "calculated"  # indeterminate before v2
+    assert w.sql41_label(12, 0.95, 0.40, n_wgr=12, wgr_cv=0.0005) == "measured"  # operator-share water stays measured
+    assert w.sql41_label(12, 0.5, 0.40, n_wgr=12, wgr_cv=0.0005) == "measured"  # not public enough to call calculated
+    assert w.sql41_label(5, 0.0, 0.40, n_wgr=12, wgr_cv=0.0005) == "insufficient"  # the months test comes first
+    assert w.sql41_label(12, 0.0, 0.40) == "measured"  # no gas statistics = the rule before v2
+
+
+def test_water_label_gas_tied_beats_seller_water_in_texas():
+    tied = {"n_wgr": 12, "wgr_cv": 0.0005}
+    assert w.water_label("42", 12, 0.0, 0.40, **tied) == "calculated"
+    assert w.water_label("42", 12, 0.0, 0.40, vdr_months=12, **tied) == "calculated"  # the fit reads warehouse water, not the seller's
+    assert w.water_label("42", 12, 0.0, 0.40, vdr_months=12) == "measured"
+    assert w.water_label("42", 12, 0.0, 0.03, vdr_months=12) == "measured"  # tied to oil + seller water: unchanged by v2
+    assert w.water_label("30", 12, 0.0, 0.40, **tied) == "measured"  # New Mexico: measured unless insufficient (reported by the build)
+    assert w.water_label("30", 12, 0.0, 0.40, vdr_months=12, **tied) == "measured"
+
+
+def _gas_rows():
+    rows = []
+    for i in range(12):
+        d = dt.date(2021, 1 + i, 1)
+        gas = 20_000.0 + 3_000.0 * i
+        # T: water = 0.970 x gas, oil falling faster than gas, so the water / oil ratio moves every month
+        rows.append({"api10": "T", "prod_date": d, "oil": 9_000.0 / (1 + 0.3 * i), "water": 0.970 * gas, "prop": False, "gas": gas})
+        # M: measured-looking water against both streams
+        rows.append({"api10": "M", "prod_date": d, "oil": 9_000.0 / (1 + 0.3 * i), "water": 5_000.0 * (1 + 0.4 * (i % 3)), "prop": False, "gas": gas})
+    # G: gas months only (no oil): gas-tied water, but no water / oil months
+    rows += [{"api10": "G", "prod_date": dt.date(2021, 1 + i, 1), "oil": 0.0, "water": 2.0 * (1_000.0 + 50 * i), "prop": False, "gas": 1_000.0 + 50 * i}
+             for i in range(8)]
+    # L: gas below 500 mcf never counts
+    rows += [{"api10": "L", "prod_date": dt.date(2021, 1 + i, 1), "oil": 500.0 + 40 * (i % 4) * i, "water": 0.5 * 400.0, "prop": False, "gas": 400.0}
+             for i in range(8)]
+    return pd.DataFrame(rows)
+
+
+def test_wor_stats_gas_statistics():
+    s = w.wor_stats(_gas_rows(), None).set_index("api10")
+    assert s.loc["T", "n_wor_months"] == 12 and s.loc["T", "n_wgr_months"] == 12
+    assert s.loc["T", "wgr_cv"] < 1e-9 and abs(s.loc["T", "wgr_mean"] - 0.970) < 1e-12 and s.loc["T", "wor_cv"] > 0.15
+    assert s.loc["M", "wgr_cv"] > 0.01
+    assert s.loc["G", "n_wor_months"] == 0 and s.loc["G", "n_wgr_months"] == 8  # oil = 0 rows count for gas only
+    assert s.loc["L", "n_wgr_months"] == 0 and s.loc["L", "n_wor_months"] == 8
+    old = w.wor_stats(_gas_rows().drop(columns="gas"), None).set_index("api10")  # rows without gas: no gas statistics
+    assert (old["n_wgr_months"] == 0).all() and "G" not in old.index
+    np.testing.assert_allclose(old.loc[["T", "M", "L"], "wor_cv"], s.loc[["T", "M", "L"], "wor_cv"])
+
+
+def test_labels_asof_gas_tied():
+    r = _gas_rows()
+    wells = pd.DataFrame({"api10": ["T", "M", "G", "L", "N"], "state_code": ["42", "42", "42", "42", "30"]})
+    lab = w.labels_asof(wells, r, None, {"T": 12})
+    assert lab["T"] == "calculated" and lab["M"] == "measured" and lab["G"] == "insufficient" and lab["N"] == "insufficient"
+    assert w.labels_asof(wells, r, dt.date(2021, 5, 1), {"T": 12})["T"] == "measured"  # five gas months as of May: too few to call it tied, so seller water still counts
+    assert w.labels_asof(wells, r.drop(columns="gas"), None)["T"] == "measured"  # the rule before v2, which is the defect
+    gt = w.gas_tied_asof(wells, r, None)
+    assert list(gt["api10"]) == ["T"] and set(gt["state_code"]) == {"42"}  # G has no water / oil months, so no public share to test (insufficient anyway)
+
+
+def test_python_rule_matches_sql41():
+    from pathlib import Path
+
+    sql = " ".join((Path(__file__).resolve().parent.parent / "sql" / "41_water_data_quality.sql").read_text(encoding="utf-8").split())
+    assert f"gas_per_month_mcf >= {w.GAS_MIN_MCF:.0f}" in sql
+    assert f"s.n_wgr_months >= {w.GAS_MIN_MONTHS}" in sql and f"< {w.GAS_CV_MAX}" in sql
+    for f in ("scripts/box_water11.py", "dealintake/water.py"):  # both row queries feed the gas months, with the same floor
+        q = " ".join((Path(__file__).resolve().parent.parent / f).read_text(encoding="utf-8").split())
+        assert "(oil_per_month_bbl > 0 OR gas_per_month_mcf >= 500)" in q and "months_on_production BETWEEN 1 AND 24 AND water_per_month_bbl > 0" in q
