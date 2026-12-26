@@ -59,6 +59,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     basin = run.get("basin", "delaware")  # step 19: the oil run's basin (artifacts before it were all Delaware)
     cov = dict(zip(A["universe"]["stick_id"].astype(int), A["universe"]["coverage"], strict=True))
     out: dict[int, dict[str, Any]] = {}
+    gas_tied: dict[str, dict[str, int]] = {}
     groups = tuple(a.groups.split(",")) if a.groups else w.GROUPS
     carried = load_carry(a.carry, a.carry_run, A, asof) if getattr(a, "carry", None) else {}
     conn = get_connection()
@@ -75,7 +76,13 @@ def cmd_build(a: argparse.Namespace) -> int:
                 continue
             wells = bw.group_frame(conn, g, run_wells.get(g))  # the oil run's set for the group (D126)
             cls = bw.pull_cls(conn, list(wells["api10"]))
-            labels = w.labels_asof(wells, cls, asof, w.vdr_months_asof(vdr, asof))
+            vm = w.vdr_months_asof(vdr, asof)
+            labels = w.labels_asof(wells, cls, asof, vm)
+            gt = w.gas_tied_asof(wells, cls, asof)  # sql/41 v2: water that is a fixed multiple of gas is not measured water
+            gas_tied[g] = {"pool": len(wells), "water_tied_to_gas": len(gt), "of_which_new_mexico_still_measured": int((gt["state_code"] == w.NM).sum()),
+                           "of_which_with_seller_water": int(sum(int(vm.get(x, 0)) >= 6 for x in gt["api10"])),
+                           "still_measured": int((labels.reindex(gt["api10"]) == "measured").sum())}
+            print(f"[{g}] pool {len(wells)}; water tied to gas {gas_tied[g]}", flush=True)
             pm, pa, pf = bw.pool_asof(wells, labels, asof, None)
             locs = [{k: loc[k] for k in ("api10", "x", "y", "lateral_ft", "spacing_ft", "fp_max")} for loc, _ in pairs]
             sel = w.select_many(locs, pm, pa, w.ac_label(g), a.workers, basin=basin)
@@ -110,7 +117,8 @@ def cmd_build(a: argparse.Namespace) -> int:
     meta = {"built_at": dt.datetime.now(tz=dt.UTC).isoformat(timespec="seconds"), "code_sha": _git_sha(), "run_built_from": run["code_sha"], "basin": basin,
             "data_through": str(asof), "groups": list(groups), "n": len(out), "n_carried": len(set(out) & set(carried)),
             "carry": str(a.carry) if getattr(a, "carry", None) else None,
-            "wells_dirs": {g: str(run_wells.get(g) or w.GROUP_WELLS[g]) for g in groups}}
+            "wells_dirs": {g: str(run_wells.get(g) or w.GROUP_WELLS[g]) for g in groups},
+            "label_rule": "sql/41 v2 (water tied to gas is calculated; it beats seller water in Texas)", "gas_tied": gas_tied}
     with open(a.out / "water.pkl", "wb") as fh:
         pickle.dump({"meta": meta, "water": out}, fh)
     print(f"wrote {a.out / 'water.pkl'}: {len(out)} locations ({time.time() - t0:.0f} s)", flush=True)

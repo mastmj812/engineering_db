@@ -76,7 +76,7 @@ def run_group(conn: Any, run: Path, group: str, vdr: pd.DataFrame, workers: int 
     if tgt_all["package_held_out"].astype(bool).any():
         raise RuntimeError(f"{group}: a tuning view carries a held-out package")
     ids_all = sorted(set(wells["api10"]) | set(tgt_all["api10"]))
-    cls = _rows(conn, bw._CLS_SQL, ids_all, ["api10", "prod_date", "oil", "water", "prop"])
+    cls = _rows(conn, bw._CLS_SQL, ids_all, bw.CLS_COLS)
     prod = rep.pull_production(conn, ids_all, LAST)
     meta = rep.pull_meta(conn, ids_all)
     ut = an.uturn_leg_spacing(conn, sorted(set(tgt_all["api10"])))

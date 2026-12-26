@@ -109,38 +109,68 @@ def group_of(bench: str, formation_blueox: str) -> str:
 # ----------------------------------------------------------------------------
 
 
+GAS_MIN_MCF = 500.0  # sql/41 v2: a month counts for the water / gas test at gas >= 500 mcf and water > 0
+GAS_MIN_MONTHS = 6
+GAS_CV_MAX = 0.01  # water / gas steadier than this = water is a fixed multiple of gas (vendor-calculated)
+
+
 def wor_stats(rows: pd.DataFrame, asof: dt.date | None) -> pd.DataFrame:
-    """sql/41's statistics per api10 from usable rows (mop 1-24, oil > 0, water > 0; columns api10, prod_date, oil, water,
-    prop) reported through `asof` (None = all): n_wor_months, water_prop_share, wor_cv."""
+    """sql/41's statistics per api10 from rows of mop 1-24 with water > 0 (columns api10, prod_date, oil, water, prop and, since
+    sql/41 v2, gas) reported through `asof` (None = all): n_wor_months, water_prop_share, wor_cv over the months with oil > 0;
+    n_wgr_months, wgr_mean, wgr_cv over the months with gas >= 500 mcf. Rows without a gas column give no gas statistics
+    (n_wgr_months 0), which is the rule before v2."""
     r = rows if asof is None else rows[rows["prod_date"] <= asof]
-    w = r["water"].to_numpy(float) / r["oil"].to_numpy(float)
-    d = pd.DataFrame({"api10": r["api10"].to_numpy(), "wor": w, "prop": r["prop"].astype(float).to_numpy()})
+    api = r["api10"].to_numpy()
+    oil = pd.to_numeric(r["oil"], errors="coerce").fillna(0.0).to_numpy(float)
+    water = pd.to_numeric(r["water"], errors="coerce").fillna(0.0).to_numpy(float)
+    ok = (oil > 0) & (water > 0)
+    d = pd.DataFrame({"api10": api[ok], "wor": water[ok] / oil[ok], "prop": r["prop"].astype(float).to_numpy()[ok]})
     g = d.groupby("api10")
     out = pd.DataFrame({"n_wor_months": g.size(), "water_prop_share": g["prop"].mean(), "wor_mean": g["wor"].mean(), "wor_sd": g["wor"].std(ddof=1)})
+    if "gas" in r.columns:
+        gas = pd.to_numeric(r["gas"], errors="coerce").fillna(0.0).to_numpy(float)
+        gk = (gas >= GAS_MIN_MCF) & (water > 0)
+        gg = pd.DataFrame({"api10": api[gk], "wgr": water[gk] / gas[gk]}).groupby("api10")["wgr"]
+        out = out.join(pd.DataFrame({"n_wgr_months": gg.size(), "wgr_mean": gg.mean(), "wgr_sd": gg.std(ddof=1)}), how="outer")
+    else:
+        out["n_wgr_months"], out["wgr_mean"], out["wgr_sd"] = 0, np.nan, np.nan
+    out["n_wor_months"] = out["n_wor_months"].fillna(0).astype(int)
+    out["n_wgr_months"] = out["n_wgr_months"].fillna(0).astype(int)
     out["wor_cv"] = out["wor_sd"] / out["wor_mean"].replace(0, np.nan)
-    return out.reset_index()
+    out["wgr_cv"] = out["wgr_sd"] / out["wgr_mean"].replace(0, np.nan)
+    return out.rename_axis("api10").reset_index()
 
 
-def sql41_label(n: float, prop: float, cv: float) -> str:
-    """sql/41's CASE, in its order."""
+def gas_tied(prop: float, n_wgr: float = 0.0, wgr_cv: float = np.nan) -> bool:
+    """sql/41 v2's gas test: public water that is a fixed multiple of gas."""
+    return bool(np.isfinite(prop) and prop <= 0.1 and np.isfinite(n_wgr) and n_wgr >= GAS_MIN_MONTHS and np.isfinite(wgr_cv) and wgr_cv < GAS_CV_MAX)
+
+
+def sql41_label(n: float, prop: float, cv: float, n_wgr: float = 0.0, wgr_cv: float = np.nan) -> str:
+    """sql/41's CASE, in its order (v2: water tied to gas is calculated, tested before the variance test)."""
     if not np.isfinite(n) or n < 6:
         return "insufficient"
     if np.isfinite(prop) and prop >= 0.9:
         return "measured"
     if np.isfinite(prop) and prop <= 0.1 and np.isfinite(cv) and cv < 0.05:
         return "calculated"
+    if gas_tied(prop, n_wgr, wgr_cv):
+        return "calculated"
     if np.isfinite(cv) and cv >= 0.15:
         return "measured"
     return "indeterminate"
 
 
-def water_label(state_code: str, n: float, prop: float, cv: float, vdr_months: int = 0) -> str:
+def water_label(state_code: str, n: float, prop: float, cv: float, vdr_months: int = 0, n_wgr: float = 0.0, wgr_cv: float = np.nan) -> str:
     """The BOX-water label (kickoff 2 as amended 2026-10-19): 'measured' | 'calculated' | 'indeterminate' | 'insufficient'.
-    NM: measured unless insufficient. TX: sql/41's label. Either state: >= 6 months of seller VDR daily water -> measured."""
-    if vdr_months >= 6:
+    NM: measured unless insufficient. TX: sql/41's label. Either state: >= 6 months of seller VDR daily water -> measured,
+    EXCEPT a Texas well whose warehouse water is tied to gas (2026-12-25): the cohort's water curve is fitted on WAREHOUSE
+    production, so seller water does not make that well a water analog; it keeps sql/41's label."""
+    lab = sql41_label(n, prop, cv, n_wgr, wgr_cv)
+    nm = str(state_code) == NM
+    if vdr_months >= 6 and (nm or not gas_tied(prop, n_wgr, wgr_cv)):
         return "measured"
-    lab = sql41_label(n, prop, cv)
-    if str(state_code) == NM and lab != "insufficient":
+    if nm and lab != "insufficient":
         return "measured"
     return lab
 
@@ -153,10 +183,19 @@ def labels_asof(wells: pd.DataFrame, rows: pd.DataFrame, asof: dt.date | None, v
     for a, sc in zip(wells["api10"], wells["state_code"].astype(str), strict=True):
         if a in st.index:
             r = st.loc[a]
-            out[a] = water_label(sc, float(r.n_wor_months), float(r.water_prop_share), float(r.wor_cv), int(vm.get(a, 0)))
+            out[a] = water_label(sc, float(r.n_wor_months), float(r.water_prop_share), float(r.wor_cv), int(vm.get(a, 0)), float(r.n_wgr_months),
+                                 float(r.wgr_cv))
         else:
             out[a] = water_label(sc, 0.0, np.nan, np.nan, int(vm.get(a, 0)))
     return pd.Series(out, dtype=object)
+
+
+def gas_tied_asof(wells: pd.DataFrame, rows: pd.DataFrame, asof: dt.date | None) -> pd.DataFrame:
+    """The wells of `wells` whose warehouse water passes the gas test as of `asof`, whatever their label: api10, state_code,
+    n_wgr_months, wgr_mean, wgr_cv. For the build's report (a New Mexico well here is still measured by the NM rule)."""
+    st = wor_stats(rows, asof)
+    st = st[[gas_tied(p, n, c) for p, n, c in zip(st["water_prop_share"], st["n_wgr_months"], st["wgr_cv"], strict=True)]]
+    return st.merge(wells[["api10", "state_code"]].astype({"state_code": str}), on="api10")[["api10", "state_code", "n_wgr_months", "wgr_mean", "wgr_cv"]]
 
 
 def vdr_months_asof(vdr: pd.DataFrame, asof: dt.date | None) -> dict[str, int]:
