@@ -21,6 +21,7 @@ import glob
 import json
 import sys
 import time
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -106,9 +107,14 @@ def group_frame(conn: Any, group: str, wells_dir: Path | None = None) -> pd.Data
     return wells[wells["first_month"].notna() & (wells["lateral"] > 0)].reset_index(drop=True)
 
 
-def pool_asof(wells: pd.DataFrame, labels: pd.Series, asof: dt.date, cutoff: dt.date | None) -> tuple[dict[str, Any], dict[str, Any], pd.DataFrame]:
-    """(measured pool, whole pool, frame) of wells first producing before `cutoff` (None = all) with production through `asof`."""
+def pool_asof(wells: pd.DataFrame, labels: pd.Series, asof: dt.date, cutoff: dt.date | None,
+              exclude: Collection[str] | None = None) -> tuple[dict[str, Any], dict[str, Any], pd.DataFrame]:
+    """(measured pool, whole pool, frame) of wells first producing before `cutoff` (None = all) with production through `asof`.
+    `exclude` = api10s left out of both pools and the frame (the production build's water / oil cap, box/water11.over_cap_asof);
+    None = nothing left out, which is what the scored steps 11 / 12a / 21 ran with."""
     f = wells[[m <= asof for m in wells["first_month"]]].copy()
+    if exclude:
+        f = f[~f["api10"].isin(set(exclude))]
     if cutoff is not None:
         f = f[[d < cutoff for d in f["first_production_date"]]]
     f["months"] = [w.month_index(m, asof) + 1 for m in f["first_month"]]

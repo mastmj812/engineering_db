@@ -9,7 +9,8 @@ build (base/run.pkl) the run was stored from. The run keeps its id, sticks, oil 
 
 One transaction; ROLLS BACK unless --commit, and on any failed check.
 
-  refuses   a water build from uncommitted code, one built before the corrected rule, one on another oil build or data-through,
+  refuses   a water build from uncommitted code, one built before the corrected rule or without the water / oil cap on analog
+            wells (box/water11.WOR_CAP), one on another oil build or data-through,
             a crosswalk that is not the one stored with the run, a forecast stick without water in the new build.
   before    the run's stored water must equal `--old-water` (the build it was stored from), stick by stick. That makes the old
             build file the backup of what is deleted; the stream and analog rows are also written to --out.
@@ -17,7 +18,8 @@ One transaction; ROLLS BACK unless --commit, and on any failed check.
   records   disclosure.water.restore_26: date, reason, both builds, before / after per bench, the gas-tied counts of the build.
   checks    oil and gas stream rows unchanged (ordered md5 of every row) and their month rows unchanged (count + exact sum);
             one water row per forecast stick; 600 months per stick summing to its EUR within 0.1 %; >= 3 named analogs per stick;
-            every analog of a measured cohort is labelled measured; per-bench water EUR = the build's.
+            every analog of a measured cohort is labelled measured; no analog is a well the cap left out; per-bench water EUR =
+            the build's.
 
 Nothing here reads or writes box_econ (D13): Steven's prices on the run are stale on water once this commits, and he reprices.
 
@@ -44,7 +46,8 @@ from box import basin as bsn
 COVERED = "covered"
 REL = 1e-9
 REASON = ("water tied to gas: wells whose reported water is a fixed multiple of gas were labelled measured (sql/41 before v2) and used as "
-          "measured-water analogs; rebuilt with the corrected label rule (sql/41 v2, box/water11). Oil and gas unchanged")
+          "measured-water analogs; rebuilt with the corrected label rule (sql/41 v2, box/water11) and with the water / oil cap on analog wells "
+          "(see analog_water_to_oil_cap). Oil and gas unchanged")
 ACCURACY_NOTE = ("the water accuracy lines of this block (steps 11 / 12a) were scored before the correction, on analog pools that included "
                  "gas-tied water; the holdouts are spent, so the lines are kept as scored and not re-scored")
 # exact, plan-independent identity of the oil / gas stream rows
@@ -99,6 +102,12 @@ def unmeasured_analogs(water: dict[int, dict[str, Any]], cand: dict[int, int]) -
                for x in water[c]["analogs"] if x["water_label"] != "measured")
 
 
+def capped_analogs(water: dict[int, dict[str, Any]], cand: dict[int, int], wor_cap: dict[str, Any]) -> int:
+    """Analogs of the run's forecast sticks that the build's own cap list names (must be none)."""
+    out = {g: set(v["api10"]) for g, v in wor_cap["by_group"].items()}
+    return sum(1 for c in cand.values() for x in water[c]["analogs"] if x["api10"] in out.get(water[c]["group"], set()))
+
+
 def changed(old: dict[int, dict[str, Any]], new: dict[int, dict[str, Any]], cand: dict[int, int]) -> int:
     return sum(1 for c in cand.values() if [x["api10"] for x in old[c]["analogs"]] != [x["api10"] for x in new[c]["analogs"]])
 
@@ -134,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"refusing: the water was built from uncommitted code ({meta['code_sha']})")
     if "gas_tied" not in meta:
         raise SystemExit("refusing: the water was built before the corrected label rule (no gas_tied block in its meta)")
+    if "wor_cap" not in meta:
+        raise SystemExit("refusing: the water was built without the water / oil cap on analog wells (no wor_cap block in its meta)")
     if meta.get("basin") != basin or O["meta"].get("basin") != basin:
         raise SystemExit(f"the water builds are {meta.get('basin')} / {O['meta'].get('basin')}, not {basin}")
     if meta["run_built_from"] != O["meta"]["run_built_from"] or str(meta["data_through"]) != str(O["meta"]["data_through"]):
@@ -206,6 +217,9 @@ def main(argv: list[str] | None = None) -> int:
                                                                            "sha256": sha(a.water / "water.pkl")},
                      "replaced_build": {"dir": a.old_water.as_posix(), "code_sha": O["meta"]["code_sha"], "sha256": sha(a.old_water / "water.pkl")},
                      "sticks": n, "sticks_with_a_changed_analog_list": n_changed, "gas_tied_pool_wells": meta["gas_tied"],
+                     "analog_water_to_oil_cap": {"cap": meta["wor_cap"]["cap"], "rule": meta["wor_cap"]["rule"],
+                                                 "pool_wells_left_out": {g: {k: v for k, v in x.items() if k != "api10"}
+                                                                         for g, x in meta["wor_cap"]["by_group"].items()}},
                      "by_bench": {b: {"sticks": int(b1[b]["sticks"]), "water_eur_bbl_before": b0[b]["water_eur_bbl"], "water_eur_bbl_after": b1[b]["water_eur_bbl"]}
                                   for b in b1},
                      "econ": "prices stored on this run before this date used the replaced water (box_econ is not touched here, D13)"}
@@ -225,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
             ck(g[0] == n and g[1] == 0, f"every water stream: 600 months summing to its EUR within 0.1 % ({g[0]:,} sticks, {g[1]} off)")
             na = q("SELECT min(c), count(*), sum(c) FROM (SELECT count(*) c FROM box.location_water_analog WHERE run_id = %s GROUP BY location_id) x", (rid,)).fetchone()
             ck(na[0] is not None and na[0] >= 3 and na[1] == n and int(na[2]) == len(an), f">= 3 named water analogs on every forecast stick (min {na[0]}; {int(na[2] or 0):,} rows = the build's)")
+            ca = capped_analogs(new, cand, meta["wor_cap"])
+            ck(ca == 0, f"no analog is a well the build left out for water / oil above {meta['wor_cap']['cap']:g} ({ca} are)")
             um = unmeasured_analogs(new, cand)
             ck(um == 0, f"every analog of a measured cohort is labelled measured by the corrected rule ({um} not)")
             db = {b: float(v) for b, v in q("SELECT p.formation_blueox, sum(s.eur) FROM box.pud_forecast p JOIN box.pud_forecast_stream s USING (run_id, location_id) "
