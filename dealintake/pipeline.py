@@ -1845,7 +1845,7 @@ def evaluate(
                         g_area = unary_union([units[u] for u in g["units"]])
                         g_ll = float(statistics.median([pool_ll[(u, bench)][0] for u in g["units"]]))
                         wc = water.measured_cohort(conn, cfg, g_area, bench, basin, g_ll, sp,
-                                                   wcfg.get("validated_benches") or [])
+                                                   wcfg.get("validated_benches") or [], wcfg.get("wor_cap"))
                         G["flags"] += water.flags(wc)
                         if prule:
                             G["flags"].append(f"water: the measured-water cohort is drawn on the {bench} tag by BOX's "

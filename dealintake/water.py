@@ -11,6 +11,10 @@ vendor-calculated water (a frozen filing WOR, sql/41). Here, per TC group:
   2. anduin fits any of those wells without a forecast (only_missing);
   3. the curve's water = WOR vs cumulative oil fitted on that cohort x the curve's OWN oil (anduin ratio_cohorts, #99).
 
+Water / oil cap (config v22, Michael 2026-12-27; BOX's rule of 2026-12-25): a pool well above `water.wor_cap` total water /
+total oil over months 1-24 is not a water analog, whatever its label. It is left out of the measured cohort and of the
+calculated fallback, exactly as the BOX production build leaves it out (box/water11.over_cap_asof).
+
 Tier (D110): validated where BOX validated water (Delaware WCA_1 / WCA_2 / BS2_S), provisional everywhere else (incl. all
 Midland: BOX never tested it). The screen drop carries the tier; Michael's manual drop is untouched (his own TCs).
 """
@@ -63,13 +67,14 @@ def tier(bench: str, basin: str | None, validated_benches: Sequence[str]) -> str
     return "validated" if (basin or "").lower() == "delaware" and bench in set(validated_benches) else "provisional"
 
 
-def pool_frame(conn: Any, area: BaseGeometry, bench: str) -> pd.DataFrame:
-    """Same-bench horizontals within POOL_RADIUS_MI of `area`, with their BOX-water label (all data; NM rule; VDR)."""
+def pool_frame(conn: Any, area: BaseGeometry, bench: str, wor_cap: float | None = w.WOR_CAP) -> pd.DataFrame:
+    """Same-bench horizontals within POOL_RADIUS_MI of `area`, with their BOX-water label (all data; NM rule; VDR) and
+    `over_cap` = total water / total oil over months 1-24 above `wor_cap` (None = no cap: nothing is over)."""
     rows = wh._rows(conn, _POOL_SQL, {"u": area.wkt, "r": POOL_RADIUS_MI * wh.M_PER_MI, "bench": bench})
     p = pd.DataFrame(rows, columns=["api10", "state_code", "first_production_date", "last_reported_month", "lateral_length_ft",
                                     "lateral_closer_xy_ft", "lon", "lat"])
     if p.empty:
-        return p
+        return p.assign(label=pd.Series(dtype=object), over_cap=pd.Series(dtype=bool))
     p = p.dropna(subset=["lon", "lat"]).drop_duplicates("api10").reset_index(drop=True)
     p["x"], p["y"] = _xy(p["lon"], p["lat"])
     p["lateral"] = pd.to_numeric(p["lateral_length_ft"], errors="coerce")
@@ -82,23 +87,36 @@ def pool_frame(conn: Any, area: BaseGeometry, bench: str) -> pd.DataFrame:
     vdr = pd.DataFrame(wh._rows(conn, _VDR_SQL, {"a": ids}), columns=["api10", "month", "water"])
     vdr["water"] = vdr["water"].astype(float)
     p["label"] = p["api10"].map(w.labels_asof(p, cls, None, w.vdr_months_asof(vdr, None)))
+    p["over_cap"] = p["api10"].isin(set(w.over_cap_asof(p, cls, None, wor_cap)["api10"])) if wor_cap is not None else False
     return p[p["lateral"] > 0].reset_index(drop=True)
 
 
 def measured_cohort(conn: Any, cfg: Any, area: BaseGeometry, bench: str, basin: str | None, planned_lateral_ft: float,
-                    planned_spacing_ft: float | None, validated_benches: Sequence[str]) -> dict[str, Any]:
-    """The group's water cohort (selection + provenance + tier). api10s empty only when the bench has < 3 wells at all."""
-    pf = pool_frame(conn, area, bench)
+                    planned_spacing_ft: float | None, validated_benches: Sequence[str],
+                    wor_cap: float | None = w.WOR_CAP) -> dict[str, Any]:
+    """The group's water cohort (selection + provenance + tier). api10s empty only when the bench has < 3 wells at all.
+    Wells above `wor_cap` total water / total oil are counted (pool_over_cap) and left out of both pools; a flag names the
+    ones that would otherwise have been analogs (cap_removed)."""
+    return cohort_from_pool(pool_frame(conn, area, bench, wor_cap), cfg, area, bench, basin, planned_lateral_ft, planned_spacing_ft,
+                            validated_benches, wor_cap)
+
+
+def cohort_from_pool(pf: pd.DataFrame, cfg: Any, area: BaseGeometry, bench: str, basin: str | None, planned_lateral_ft: float,
+                     planned_spacing_ft: float | None, validated_benches: Sequence[str], wor_cap: float | None = w.WOR_CAP) -> dict[str, Any]:
+    """measured_cohort on a pool frame already read (pure: no database). `cap_removed` = the wells the selection would have
+    taken as analogs without the cap (the pool reaches 52 mi, so most over-cap wells are nowhere near the cohort)."""
+    n_pool = len(pf)
+    full = pf
+    over = pf[pf["over_cap"]] if n_pool else pf
+    pf = pf[~pf["over_cap"]].reset_index(drop=True) if n_pool else pf
     c = area.centroid
     x, y = _xy([c.x], [c.y])
     loc = {"api10": "deal", "x": float(x[0]), "y": float(y[0]), "lateral_ft": float(planned_lateral_ft),
            "spacing_ft": planned_spacing_ft, "fp_max": None}
     out: dict[str, Any] = {"tier": tier(bench, basin, validated_benches), "method": "WOR vs cum oil on measured-water analogs (D107)",
-                           "pool_wells": len(pf), "pool_measured": int((pf["label"] == "measured").sum()) if len(pf) else 0}
-    if pf.empty:
-        return {**out, "source": "none", "api10s": [], "radius_mi": None, "thin": True, "nm_share": None, "n_eligible": 0}
-    pm = w.make_pool(pf[pf["label"] == "measured"].reset_index(drop=True))
-    pa = w.make_pool(pf)
+                           "pool_wells": n_pool, "pool_measured": int((pf["label"] == "measured").sum()) if len(pf) else 0,
+                           "wor_cap": wor_cap, "pool_over_cap": len(over),
+                           "pool_over_cap_measured": int((over["label"] == "measured").sum()) if len(over) else 0}
     b = basin or "delaware"
 
     def sel(pool: dict[str, Any], radii: Sequence[float]) -> tuple[list[int], float, int]:
@@ -106,9 +124,17 @@ def measured_cohort(conn: Any, cfg: Any, area: BaseGeometry, bench: str, basin: 
             return [], float(radii[-1]), 0
         return w.select_water(pool, cKDTree(np.column_stack([pool["x"], pool["y"]])), cfg, loc, radii, bench, basin=b)
 
-    ch = w.choose(sel(pm, w.WATER_RADII_MI), lambda: sel(pa, w.LADDER_MI))
-    pool = pm if ch["source"] == "measured" else pa
-    ids = [str(pool["api10"][i]) for i in ch["idx"]]
+    def pick(frame: pd.DataFrame) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+        pm = w.make_pool(frame[frame["label"] == "measured"].reset_index(drop=True))
+        pa = w.make_pool(frame)
+        ch = w.choose(sel(pm, w.WATER_RADII_MI), lambda: sel(pa, w.LADDER_MI))
+        pool = pm if ch["source"] == "measured" else pa
+        return ch, pool, [str(pool["api10"][i]) for i in ch["idx"]]
+
+    out["cap_removed"] = sorted(set(pick(full)[2]) & set(over["api10"].astype(str))) if len(over) else []
+    if pf.empty:
+        return {**out, "source": "none", "api10s": [], "radius_mi": None, "thin": True, "nm_share": None, "n_eligible": 0}
+    ch, pool, ids = pick(pf)
     labels = dict(zip(pf["api10"], pf["label"], strict=True))
     return {**out, "source": ch["source"], "api10s": ids, "radius_mi": ch["radius_mi"], "thin": bool(ch["thin"]),
             "n_eligible": int(ch["n_eligible"]),
@@ -127,6 +153,9 @@ def summary(fitted: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def flags(wc: dict[str, Any]) -> list[str]:
     f = []
+    if wc.get("cap_removed"):
+        f.append(f"water: {len(wc['cap_removed'])} well(s) the selection would have used left out of the water cohort: above "
+                 f"{wc['wor_cap']:g} total water / total oil over months 1-24")
     if wc.get("source") == "calculated_fallback":
         f.append("water: no 3 measured-water wells within 50 mi -> WOR from the bench's calculated / mixed water (flagged)")
     elif wc.get("source") == "none":
