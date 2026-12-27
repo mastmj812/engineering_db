@@ -1,7 +1,12 @@
 # deal-intake gate thresholds — VERSIONED. Bump config_version on ANY value
 # change and record it in the dossier snapshot; never hardcode a threshold in
 # pipeline logic. Provisional values are marked; calibrate, don't trust.
-config_version: 21                # v21 2026-12-24: FLOW-UNIT SCREEN OFF (flow_screen.enabled false). The BOX record stick
+config_version: 22                # v22 2026-12-27: WATER / OIL CAP on the screen's water analogs (water.wor_cap 15): a pool
+                                  #    well above 15 total water / total oil over months 1-24 is left out of the measured
+                                  #    cohort and of the calculated fallback, as in the BOX production build since
+                                  #    2026-12-25 (box/water11.WOR_CAP; a test holds the two equal). A flag names the group when
+                                  #    the cap took a well the selection would have used
+                                  # v21 2026-12-24: FLOW-UNIT SCREEN OFF (flow_screen.enabled false). The BOX record stick
                                   #    sets of the December 2026 refresh hold only the bench rows that survive the
                                   #    density step (box.location_set_density, sql/83): the over-dense rows are not
                                   #    sticks any more, so there is nothing to flag and no stored screen on the record
@@ -319,6 +324,8 @@ water:                            # screen-curve water (v12, 2026-10-19; Michael
                                   #   arps = the old independent Arps fit of the oil cohort (vendor-calculated TX water included)
   save_ratio: true                # v13: handoff saves water as ratio (stream_modes + ratio_cohorts; tier + source in
                                   #   filter_spec.dealintake.water); the Blue Ox drop accepts ratio water (ledger §14)
+  wor_cap: 15                     # v22: a pool well above this total water / total oil over months 1-24 (months with oil > 0
+                                  #   and water > 0) is not a water analog, whatever its label. Must equal box/water11.WOR_CAP
   validated_benches: [WCA_1, WCA_2, BS2_S]   # D110: Delaware benches where BOX water passed its one-time holdout; else provisional
 
 swd:                              # SWD context from C4 (v11, 2026-10-13; Michael). Reported, never selected on.

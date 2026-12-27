@@ -637,6 +637,9 @@ group's water is rebuilt as BOX does it (D107 / D110; Michael, Option A, 2026-10
 1. **Pick the measured-water cohort.** `dealintake/water.py` selects same-bench wells
    whose water is MEASURED, around the group's units:
    - "measured" = sql/41 measured; NM wells unless insufficient; seller VDR daily water;
+   - a well above `water.wor_cap` (15) total water / total oil over months 1-24 is left out,
+     whatever its label, here and in the fallback (config v22; BOX's rule of 2026-12-25).
+     A flag appears when the cap took a well the selection would otherwise have used;
    - same rules as the oil cohort, on circles of 5 → 20 mi, then 30 / 40 / 50 mi, until
      10 wells are eligible;
    - if fewer than 3 are found at 50 mi, fall back to the bench's mixed water, flagged.
