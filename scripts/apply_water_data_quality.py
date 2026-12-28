@@ -8,9 +8,12 @@
      unique-key integrity, label distribution vs the 2026-08-17 analysis
      (TX 'calculated' ~0.8 of classifiable wells, NM ~0), the v2 rule (water
      tied to gas is 'calculated', basis 'gas'; no such well is left 'measured'
-     or 'indeterminate'), the label moves against the matview it replaced
-     (v2 only moves measured / indeterminate -> calculated), and a
-     REFRESH ... CONCURRENTLY smoke with timing.
+     or 'indeterminate'), the v3 column (wor_total_24 is NULL exactly where a
+     well has no usable month, positive elsewhere, and equal to a direct
+     SUM(water) / SUM(oil) over curated.production on every well), the label
+     moves against the matview it replaced (a build that changes no rule moves
+     none; a v1 matview may only move measured / indeterminate -> calculated),
+     and a REFRESH ... CONCURRENTLY smoke with timing.
   3. sql/31 — comments (they die with the object; sql/41 carries its own, this
      keeps the two files' text the one on live).
 
@@ -60,6 +63,24 @@ GAS_TIED = "water_prop_share <= 0.1 AND n_wgr_months >= 6 AND wgr_cv < 0.01"
 # the only label moves v2 makes on unchanged production
 ALLOWED_MOVES = {("measured", "calculated"), ("indeterminate", "calculated")}
 
+# v3: wor_total_24 against a direct aggregate of curated.production (sql/41's own month test). One row: wells compared, wells off.
+WOR_TOTAL_CHECK = """
+SELECT COUNT(*), COUNT(*) FILTER (WHERE q.wor_total_24 IS DISTINCT FROM d.wor_total)
+FROM curated.water_data_quality q
+LEFT JOIN (
+    SELECT api10, SUM(water_per_month_bbl::double precision) / NULLIF(SUM(oil_per_month_bbl::double precision), 0) AS wor_total
+    FROM curated.production
+    WHERE months_on_production BETWEEN 1 AND 24 AND oil_per_month_bbl > 0 AND water_per_month_bbl > 0
+    GROUP BY 1
+) d USING (api10)
+"""
+
+
+def allowed_moves(had_gas_rule: bool) -> set[tuple[str, str]]:
+    """Label moves a rebuild may make against the matview it replaces: none when that matview already had the v2 gas rule
+    (v3 changes no label), the v2 moves when it was a v1 matview."""
+    return set() if had_gas_rule else set(ALLOWED_MOVES)
+
 
 def label_moves(before: dict[str, str], after: dict[str, str]) -> dict[tuple[str, str], int]:
     """(old label, new label) -> wells, for wells in both whose label changed."""
@@ -75,6 +96,7 @@ def main() -> None:
     t = time.monotonic()
     print("[0/3] dependents + the labels held now", flush=True)
     before: dict[str, str] = {}
+    had_gas_rule = False
     conn = get_connection()
     try:
         conn.autocommit = True
@@ -83,6 +105,10 @@ def main() -> None:
                 deps = [r[0] for r in cur.execute(DEPENDENTS).fetchall()]
                 assert not deps, f"sql/41 drops the matview CASCADE and these depend on it: {deps}"
                 before = dict(cur.execute("SELECT api10, water_source FROM curated.water_data_quality").fetchall())
+                had_gas_rule = cur.execute(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'curated' "
+                    "AND table_name = 'water_data_quality' AND column_name = 'water_calc_basis'"
+                ).fetchone()[0] == 1
     finally:
         conn.close()
     print(f"  no dependents; {len(before)} labels kept for the comparison", flush=True)
@@ -158,13 +184,27 @@ def main() -> None:
             ).fetchall():
                 print(f"    basis gas, {state}: {n}", flush=True)
 
+            # v3: total water / total oil
+            nulls_ok = cur.execute("SELECT COUNT(*) FROM curated.water_data_quality WHERE (wor_total_24 IS NULL) <> (n_wor_months = 0)").fetchone()[0]
+            not_pos = cur.execute("SELECT COUNT(*) FROM curated.water_data_quality WHERE wor_total_24 <= 0").fetchone()[0]
+            n_cmp, n_off = cur.execute(WOR_TOTAL_CHECK).fetchone()
+            assert nulls_ok == 0 and not_pos == 0, f"wor_total_24: {nulls_ok} wells NULL / not NULL against n_wor_months, {not_pos} not positive"
+            assert n_cmp == n_mv and n_off == 0, f"wor_total_24: {n_off} of {n_cmp} wells differ from SUM(water) / SUM(oil) over production"
+            print(f"  wor_total_24: equals SUM(water) / SUM(oil) over production on all {n_cmp} wells; NULL only without a usable month", flush=True)
+            for state, n, hi in cur.execute(
+                "SELECT w.state, COUNT(*), COUNT(*) FILTER (WHERE q.wor_total_24 > 15) FROM curated.water_data_quality q "
+                "JOIN curated.wells_enriched w USING (api10) WHERE w.is_horizontal AND q.n_wor_months >= 6 GROUP BY 1 ORDER BY 1"
+            ).fetchall():
+                print(f"    info {state:12} horizontals with >= 6 usable months: {n}, above 15 water / oil: {hi}", flush=True)
+
             if before:
                 after = dict(cur.execute("SELECT api10, water_source FROM curated.water_data_quality").fetchall())
                 moves = label_moves(before, after)
                 for (old, new), n in sorted(moves.items()):
                     print(f"    {old:13} -> {new:13} {n}", flush=True)
-                assert set(moves) <= ALLOWED_MOVES, f"label moves other than measured / indeterminate -> calculated: {moves}"
-                print(f"  label moves vs the matview replaced: {sum(moves.values())} wells, all into calculated", flush=True)
+                ok_moves = allowed_moves(had_gas_rule)
+                assert set(moves) <= ok_moves, f"label moves not allowed for this rebuild ({sorted(ok_moves) or 'none: the rule did not change'}): {moves}"
+                print(f"  label moves vs the matview replaced: {sum(moves.values())} wells ({'none allowed: no rule changed' if had_gas_rule else 'all into calculated'})", flush=True)
 
             t0 = time.monotonic()
             cur.execute(

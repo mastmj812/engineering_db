@@ -1,15 +1,19 @@
-"""sql/41 curated.water_data_quality, v2 (water tied to gas): the rule's shape, pinned from the file text (the suite has no DB)."""
+"""sql/41 curated.water_data_quality, v2 (water tied to gas) and v3 (total water / total oil): the rule's shape, pinned from the
+file text (the suite has no DB)."""
 
 import re
 from pathlib import Path
 
+import pandas as pd
+
+from box import water11 as w
 from scripts import apply_water_data_quality as ap
 
 ROOT = Path(__file__).resolve().parent.parent
 SQL41 = (ROOT / "sql" / "41_water_data_quality.sql").read_text(encoding="utf-8")
 SQL31 = (ROOT / "sql" / "31_comments.sql").read_text(encoding="utf-8")
 BODY = re.search(r"CREATE MATERIALIZED VIEW curated\.water_data_quality AS\n(.*?);", SQL41, re.DOTALL).group(1)
-NEW_COLUMNS = ("n_wgr_months", "wgr_mean", "wgr_cv", "water_calc_basis")
+NEW_COLUMNS = ("n_wgr_months", "wgr_mean", "wgr_cv", "water_calc_basis", "wor_total_24")
 
 
 def _flat(s: str) -> str:
@@ -77,3 +81,39 @@ def test_label_moves():
     assert moves == {("measured", "calculated"): 1, ("indeterminate", "calculated"): 1}
     assert set(moves) <= ap.ALLOWED_MOVES
     assert not set(ap.label_moves({"a": "calculated"}, {"a": "measured"})) <= ap.ALLOWED_MOVES
+
+
+def test_wor_total_is_a_ratio_of_sums_over_the_usable_wor_months():
+    b = _flat(BODY)
+    assert "water_per_month_bbl::double precision AS water" in b and "oil_per_month_bbl::double precision AS oil" in b  # float sums
+    assert "SUM(p.water) FILTER (WHERE p.ok) AS water_sum" in b and "SUM(p.oil) FILTER (WHERE p.ok) AS oil_sum" in b
+    assert "s.water_sum / NULLIF(s.oil_sum, 0) AS wor_total_24" in b
+    # the same month test as the WOR statistics, so one well is judged on one window
+    assert "(months_on_production BETWEEN 1 AND 24 AND oil_per_month_bbl > 0 AND water_per_month_bbl > 0) AS ok" in b
+
+
+def test_v3_changes_no_label():
+    case = _flat(re.search(r"CASE(.*?)END AS water_source", BODY, re.DOTALL).group(1))
+    assert "wor_total" not in case and "water_sum" not in case  # information only: no label reads it
+
+
+def test_wor_total_formula_is_the_box_number():
+    """The SQL's formula, done by hand on rows shaped like the matview's source, against box/water11.wor_stats."""
+    rows = pd.DataFrame({"api10": ["A"] * 5 + ["B"] * 2, "prod_date": pd.Timestamp("2024-01-01").date(), "prop": False,
+                         "oil": [100.0, 2.0, 0.0, 50.0, 40.0, 10.0, 0.0], "water": [300.0, 200.0, 500.0, 0.0, 120.0, 400.0, 90.0],
+                         "gas": 0.0})
+    ok = (rows["oil"] > 0) & (rows["water"] > 0)
+    by_sql = (rows[ok].groupby("api10")["water"].sum() / rows[ok].groupby("api10")["oil"].sum()).to_dict()
+    box = w.wor_stats(rows[rows["water"] > 0], None).set_index("api10")["wor_total"].to_dict()  # BOX reads months with water > 0
+    assert by_sql == {"A": 620.0 / 142.0, "B": 40.0}
+    for a, v in by_sql.items():
+        assert abs(box[a] - v) < 1e-12
+    assert by_sql["B"] > w.WOR_CAP > by_sql["A"]
+
+
+def test_apply_checks_the_new_column_and_allows_no_label_move_on_v3():
+    q = " ".join(ap.WOR_TOTAL_CHECK.split())
+    assert "months_on_production BETWEEN 1 AND 24 AND oil_per_month_bbl > 0 AND water_per_month_bbl > 0" in q
+    assert "IS DISTINCT FROM" in q and "LEFT JOIN" in q  # a well with no usable month must read NULL on both sides
+    assert ap.allowed_moves(had_gas_rule=True) == set()
+    assert ap.allowed_moves(had_gas_rule=False) == ap.ALLOWED_MOVES
