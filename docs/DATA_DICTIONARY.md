@@ -1,6 +1,6 @@
 # oilgas data dictionary
 
-*Generated 2026-12-25 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
+*Generated 2026-12-28 by `scripts/gen_data_dictionary.py` from the live catalog — do not hand-edit. Descriptions are Postgres COMMENTs (`sql/31_comments.sql`); re-run this script after schema changes.*
 
 ## Data flow
 
@@ -46,7 +46,7 @@
 
 Novi unified history+forecast time series. IsForecasted=false rows duplicate raw_novi."WellMonths" actuals; IsForecasted=true rows are Novi's algorithmic decline forecast. Curated layer should filter on IsForecasted=TRUE to isolate new information.
 
-~17,393,688 rows | nightly (scripts.run_daily raw load)
+~17,335,462 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -249,7 +249,7 @@ Novi Insights monthly production actuals, grain (API10, Year, Month). Nightly IN
 
 Novi Insights per-well spacing metrics (closest-well distance ft, wells in radius, avg of closest two), one row per API10. Nightly full TRUNCATE + COPY from the bulk TSV.
 
-~65,401 rows | nightly (scripts.run_daily raw load)
+~65,409 rows | nightly (scripts.run_daily raw load)
 
 | column | type | description |
 |---|---|---|
@@ -1589,7 +1589,7 @@ Per producing horizontal (api10; row set = curated.codev_context): vertical deve
 
 Enverus survey-derived lateral path (LateralLine WKT parsed to LINESTRING 4326), one row per api10 -- latest completion event that has a usable line (deliberately not latest-overall, so a newer completion row without a LateralLine cannot null out the well). Guards: literal-string 'NULL' sentinel rejected, LINESTRING% textual pre-filter, ST_NPoints >= 2, ST_IsValid, and geodesic length >= max(500 ft, 50% of the completion's laterallength_ft) -- Enverus occasionally ships valid-but-degenerate few-foot stubs that would displace the 4-point fallback. Built to fix u-turn/horseshoe sticks: the 4-point Novi SHL/LP/MP/BHL wellstick_geom in curated.wells degenerates when the lateral doubles back. Consumer: anduin header sync COALESCEs this over wells_enriched.wellstick_geom. Nightly refresh; standalone so sql/04 never rebuilds for stick-geometry work.
 
-~98,759 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
+~99,012 rows | nightly (etl.refresh, 1/16) | reads: `raw_enverus.wells` | consumers: anduin sync (COALESCEd over wellstick_geom)
 
 | column | type | description |
 |---|---|---|
@@ -1698,7 +1698,7 @@ TVD-sanity audit, one row per producing horizontal (api10): local 40-NN per-benc
 
 Nightly tag-rule output, one row per judged producing horizontal (etl/tag_rule.py, replaced whole in one transaction behind the circuit breaker). applied_code is what sql/16 uses while the switch is on AND novi_raw / env_raw / tvd_ft / planned still equal the well's current inputs; otherwise the well keeps its vendor tag until the next run. Queue flags list what needs cards. sql/72.
 
-~57,838 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
+~57,877 rows | on demand | consumers: curated.formation_blueox (sql/16) reads applied rows only while ref.formation_tag_switch.use_rule is ON (shadow until cutover W5); tag-rule queue/drift review
 
 | column | type | description |
 |---|---|---|
@@ -2110,7 +2110,7 @@ Regular VIEW (no storage, always fresh): production_normalized actuals UNION ALL
 
 Novi ML P50 forecast tail (raw_novi.ForecastWellMonths, IsForecasted=TRUE, ~17M rows) JOINed to curated.wells and normalized per 1,000 ft; column-identical to production_normalized for clean UNION. Key (api10, prod_year, prod_month); MoP 1-600. Nightly refresh is gated on ForecastWellMonths source change and runs LAST.
 
-~17,306,708 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
+~17,308,022 rows | nightly (etl.refresh, 16/16) — refresh gated on source change | reads: `curated.wells`, `raw_novi.ForecastWellMonths` | consumers: anduin (Novi ML forecast overlay)
 
 | column | type | description |
 |---|---|---|
@@ -2253,7 +2253,7 @@ Pre-aggregated type-curve cohorts over production_normalized: one row per (state
 
 ### `curated.water_data_quality` (materialized view)
 
-Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.
+Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. wor_total_24 (v3 2026-12-28) = total water / total oil over the same months, the number BOX and deal-intake cap their water analogs on (15); information only here, no label reads it. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.
 
 ~66,807 rows | nightly (etl.refresh, 9/16) | reads: `curated.production` | consumers: anduin water-provenance badge / filter (synced to its wells); BOX and deal-intake water apply the same rule themselves (box/water11)
 
@@ -2271,6 +2271,7 @@ Per-well water-stream provenance: measured vs vendor-calculated water, one row p
 | `wgr_mean` | double precision | Mean monthly water / gas (water_per_month_bbl / gas_per_month_mcf) over those months, bbl/mcf. 0.970 = the vendor allocation on most Texas Delaware wells. |
 | `wgr_cv` | double precision | Coefficient of variation of monthly water / gas (stddev/mean) over those months. ~0 = water is a fixed multiple of gas (vendor-calculated); with n_wgr_months >= 6 and water_prop_share <= 0.1, below 0.01 => water_source=calculated. |
 | `water_calc_basis` | text | Which test called the water calculated: oil (flat water / oil) \| gas (flat water / gas). NULL unless water_source=calculated. |
+| `wor_total_24` | double precision | Total water / total oil over the usable WOR months (months_on_production 1-24 with oil>0 AND water>0), bbl/bbl: SUM(water) / SUM(oil), not the mean of the monthly ratio. Same number as box/water11 wor_total; BOX and deal-intake leave a well above 15 out of their water analogs. Information only in this matview: no label reads it and nothing is excluded by it. NULL when n_wor_months=0. |
 
 ### `curated.well_lateral_survey` (materialized view)
 
@@ -2317,7 +2318,7 @@ One row per surveyed well (api10, Permian-wide): the lateral's TVD path from raw
 
 One row per wellbore, keyed api10 (unique). Novi Wells + WellDetails + WellSpacing LEFT JOINed to the latest Enverus completion event via LEFT(api14, 10) = api10; per-column source precedence is Novi preferred, Enverus fallback unless noted. Permian-wide (~90k rows). Refreshed nightly by etl.refresh / curated.refresh_all() after the vendor loads.
 
-~96,746 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
+~96,761 rows | nightly (etl.refresh, 2/16) | reads: `raw_enverus.wells`, `raw_novi.WellDetails`, `raw_novi.WellSpacing`, `raw_novi.Wells`
 
 | column | type | description |
 |---|---|---|
@@ -3075,7 +3076,7 @@ BOX sticks as generated, one row per (set, location): the stick of box.location.
 
 Named analogs behind each location's WATER (sql/62, D107): same-bench wells whose water is MEASURED (sql/41 measured; NM unless insufficient; seller VDR daily water), selected with box_v2's first-ring rules on circles over 5 / 7.5 / 10 / 15 / 20 mi then 30 / 40 / 50 mi until 10 eligible. water_label = the label used; a calculated-fallback cohort (fewer than 3 measured at 50 mi) lists its non-measured wells and the stream row's params say so. Different from box.location_analog (the oil / gas cohort).
 
-~1,098,300 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX water workup provenance (D107, sql/62): named measured-water analogs per location; Steven
+~1,093,551 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX water workup provenance (D107, sql/62): named measured-water analogs per location; Steven
 
 | column | type | description |
 |---|---|---|
@@ -3124,7 +3125,7 @@ One row per (run, location). A run on BOX sticks (since 2026-11-24): every non-p
 
 Monthly volumes per forecast location x stream, months 1-600: exact per-month integrals (D39) of params x lateral_mult, times the stream's multipliers (a refresh run: proximity x bench calibration, one flat factor on every month; earlier runs: the D62 haircut by month and the oil proximity factor). UPTIME-FREE (D63): apply F(k) OR a downtime factor, never both. Sum of months = eur within 0.1 %. See sql/60, sql/83.
 
-~120,129,952 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX monthly volumes, uptime-free (D63): Steven's econ (box_econ, step 7d); erebor AOI BOX profile (mean per 1,000 ft + sum)
+~120,231,784 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX monthly volumes, uptime-free (D63): Steven's econ (box_econ, step 7d); erebor AOI BOX profile (mean per 1,000 ft + sum)
 
 | column | type | description |
 |---|---|---|
@@ -3138,7 +3139,7 @@ Monthly volumes per forecast location x stream, months 1-600: exact per-month in
 
 Per (run, forecast location, stream): params = the analog cohort P50 curve per 1,000 ft (oil, gas; Di NOMINAL per year) or the WOR ratio (water, D107, on the raw cohort x lateral oil, D108); lateral_mult; and the EUR as the product it is: eur = eur_raw x eur_haircut x prox_factor x calibration. A refresh run (December 2026 on) stores eur_haircut = 1 and carries the bench calibration; earlier runs carry the walk-forward haircut and calibration = 1. eur_per_kft, cum12, cum24 are delivered values, uptime-free. tier = the WATER stream's own tier (D110). See sql/60, sql/62, sql/65, sql/83.
 
-~201,102 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX per-stream EUR + analog P50 params (step 7): erebor map tiles / selection / Highgrade EUR and EUR/ft, Blue Ox drop overlay; Steven
+~201,400 rows | on demand (BOX batch: scripts.box_extents_export / box_extents_import / box_tc_areas --store / the step-7c production run; app-owned, ETL never touches) | consumers: BOX per-stream EUR + analog P50 params (step 7): erebor map tiles / selection / Highgrade EUR and EUR/ft, Blue Ox drop overlay; Steven
 
 | column | type | description |
 |---|---|---|
@@ -3416,7 +3417,7 @@ SUPERSEDED (D54/D57/D66, 2026-10-14): record of the retired area-curve + factor-
 
 Steven's economics on BOX forecasts (contract table, plan step 7d; D13 display-only, never flows back). One row per (box.forecast_run, box.location, deck, assumption set); only covered locations of a run can be priced; a priced run cannot be deleted. Metric names and provenance mirror his sandbox box_econ.pud_econ (schema_version 1.0.0). downtime_basis states which downtime treatment priced the uptime-free BOX volumes (D63 / D81: his own factor or BOX's published F(k), never both). oil_eur / gas_eur / ll_ft = what he priced, echoed for the tie-out view. A screen like Novi's NPV columns, not authoritative economics inside this stack. See sql/61.
 
-~1,013,424 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches) | consumers: Steven's econ on BOX locations (contract, sql/61): erebor map / selection / Highgrade econ screen, record run + one deck, with provenance (display only, D13); never read by box
+~1,008,111 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches) | consumers: Steven's econ on BOX locations (contract, sql/61): erebor map / selection / Highgrade econ screen, record run + one deck, with provenance (display only, D13); never read by box
 
 | column | type | description |
 |---|---|---|
@@ -3455,7 +3456,7 @@ Steven's economics on BOX forecasts (contract table, plan step 7d; D13 display-o
 
 ### `box_econ.box_pud_econ_attrs` (table)
 
-~128,671 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches)
+~63,340 rows | on demand (Steven pushes; contract table sql/61 owned by postgres, writer box_econ_writer; ETL never touches)
 
 | column | type | description |
 |---|---|---|
@@ -3796,7 +3797,7 @@ One row per ETL step run (source x table_name), written by etl/db.py log_etl_run
 
 One row per tag-rule run: status (written / tripped / dry_run / failed), counts, circuit-breaker result, policy version + digest, rule git sha, and a summary (card queue, policy drift, lapsed exclusions, human calls whose inputs moved). sql/72.
 
-~0 rows | continuous (ETL bookkeeping) | consumers: nightly tag-rule run log + circuit breaker (etl/tag_rule.py); W4 shadow review
+~51 rows | continuous (ETL bookkeeping) | consumers: nightly tag-rule run log + circuit breaker (etl/tag_rule.py); W4 shadow review
 
 | column | type | description |
 |---|---|---|

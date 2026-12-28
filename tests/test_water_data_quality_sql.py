@@ -117,3 +117,9 @@ def test_apply_checks_the_new_column_and_allows_no_label_move_on_v3():
     assert "IS DISTINCT FROM" in q and "LEFT JOIN" in q  # a well with no usable month must read NULL on both sides
     assert ap.allowed_moves(had_gas_rule=True) == set()
     assert ap.allowed_moves(had_gas_rule=False) == ap.ALLOWED_MOVES
+
+
+def test_the_gas_rule_probe_reads_pg_attribute():
+    # information_schema.columns has no rows for a materialized view, so a probe there is always "no"
+    assert "pg_attribute" in ap.HAS_GAS_RULE and "information_schema" not in ap.HAS_GAS_RULE
+    assert "'curated.water_data_quality'::regclass" in ap.HAS_GAS_RULE and "water_calc_basis" in ap.HAS_GAS_RULE

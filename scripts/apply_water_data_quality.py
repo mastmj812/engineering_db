@@ -76,6 +76,15 @@ LEFT JOIN (
 """
 
 
+# Whether the matview being replaced already has the v2 gas rule. pg_attribute, not information_schema.columns:
+# information_schema does not list a materialized view's columns, so that query always answered "no" (found on the
+# v3 apply, 2026-12-28: the stricter no-move check was skipped; the moves were 0 either way).
+HAS_GAS_RULE = """
+SELECT COUNT(*) FROM pg_attribute
+WHERE attrelid = 'curated.water_data_quality'::regclass AND attname = 'water_calc_basis' AND attnum > 0 AND NOT attisdropped
+"""
+
+
 def allowed_moves(had_gas_rule: bool) -> set[tuple[str, str]]:
     """Label moves a rebuild may make against the matview it replaces: none when that matview already had the v2 gas rule
     (v3 changes no label), the v2 moves when it was a v1 matview."""
@@ -105,10 +114,7 @@ def main() -> None:
                 deps = [r[0] for r in cur.execute(DEPENDENTS).fetchall()]
                 assert not deps, f"sql/41 drops the matview CASCADE and these depend on it: {deps}"
                 before = dict(cur.execute("SELECT api10, water_source FROM curated.water_data_quality").fetchall())
-                had_gas_rule = cur.execute(
-                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'curated' "
-                    "AND table_name = 'water_data_quality' AND column_name = 'water_calc_basis'"
-                ).fetchone()[0] == 1
+                had_gas_rule = cur.execute(HAS_GAS_RULE).fetchone()[0] == 1
     finally:
         conn.close()
     print(f"  no dependents; {len(before)} labels kept for the comparison", flush=True)
