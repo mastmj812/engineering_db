@@ -582,9 +582,50 @@ passes and Michael says v2 is the format of record.
 - **Loader impact:** none for v1. For v2, his reader (`eng_drop_v2.py`) accepts
   the Summit file built this way (exit 0, 44 curves, 121 locations).
 
+## 16. Per-stream well membership: `zone_stream_wells` — **NEW (2026-12-28)** (tolerated; no drop has carried it yet)
+
+Engineering-side change (Michael, 2026-12-28; design `permiantypecurve/docs/per-stream-membership/DESIGN.md`).
+On a manual type curve the engineer can now switch a cohort well off for **water** or for **gas**
+while it keeps feeding oil, and can add wells outside the oil cohort that feed water only. The
+reason is the vendor Texas water traced on 2026-12-25: a fixed ratio to oil or to gas, not
+measurement (sql/41 v2). BOX and the deal-intake screen already leave such wells out of water; a
+manual curve could only keep them or lose the well's oil and gas too. **Manual only:** nothing is
+switched by a rule.
+
+- **Since:** permiantypecurve #117 / #118 / #119 (the feature) and the export change that carries
+  this key. No drop has shipped with it; the first one that does needs the note below.
+- **What — new optional manifest key `zone_stream_wells[<zone>]`** (v1 workbook Block A; v2 gpkg
+  `manifest` table). Declared **only on a zone whose wells an engineer switched by hand**. Free
+  text, one clause per switched stream:
+  `water (Arps) fed by 10 of 12 cohort wells; off: 2 water tied to gas`
+  or, with water-only wells and both streams switched,
+  `water (ratio vs cum oil) fed by 9 of 15 cohort wells + 4 water-only; off: 6 not on the handoff's list | gas (Arps) fed by 14 of 15 cohort wells; off: 1 other`.
+  - The mode in brackets is how that stream's P50 was built (`Arps` or `ratio vs cum oil`).
+  - "cohort wells" = the zone's analog wells (the `analogs` sheet / table, unchanged). A
+    **water-only** well is NOT in the analog list: it taught the water / oil ratio only, and is
+    allowed only on a ratio-water zone.
+  - Reasons are counted by class (vendor-calculated water, water tied to gas, water / oil too
+    high, water provenance unclear, other, not on the handoff's list). An engineer's free-text
+    note is not repeated in the drop.
+- **What — `zone_water_basis[<zone>]` (§14) and `curve_catalog.water_basis` (§15):** key, meaning
+  and values **unchanged**. `zone_water_basis` is still declared only on ratio-water zones. One
+  correction to its text: on a ratio-water zone whose water wells were edited by hand after the
+  deal-intake handoff, it no longer repeats the handoff's source, reach and tier (they described a
+  cohort that no longer exists). It reads
+  `ratio_vs_cum_oil: P50 water = WOR(cum oil) x this zone's P50 oil; WOR fitted on 13 wells chosen by the engineer; water tier not stated`.
+- **What — volumes:** no new column, sheet or table. On a switched zone the P50 `water_bbl`
+  (or gas) is built from the wells the key names. Oil is never switched and does not move.
+- **Unchanged drops:** a zone with nothing switched, and a deal-intake zone whose handoff water
+  cohort is untouched, declare nothing new and are byte-identical to before (checked on all 214
+  saved curves, 2026-12-28: no curve gains the key, no `zone_water_basis` text moves).
+- **Loader impact: tolerated.** One optional manifest key; a loader that ignores unknown keys
+  already copes. A loader that reads it can show, per zone, how many wells stand behind the water.
+- **Not carried:** which individual wells were switched off. That is in anduin's own build-up
+  roster (`gas_used` / `water_used` / `stream_switch_reason` columns), not in the drop.
+
 ---
 
-*Column/sheet/key names in §6–§15 are final once the first workbook or `.gpkg` carrying
+*Column/sheet/key names in §6–§16 are final once the first workbook or `.gpkg` carrying
 them ships; any rename during implementation updates this file in the same
 commit.*
 
