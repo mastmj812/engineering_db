@@ -51,6 +51,16 @@
 -- one well is judged on one window.
 -- New columns: n_wgr_months, wgr_mean, wgr_cv, water_calc_basis.
 --
+-- v3 (2026-12-28) -- TOTAL WATER / TOTAL OIL. New column wor_total_24: the sum
+-- of water over the sum of oil across the usable WOR months (mop 1-24, oil > 0
+-- AND water > 0). It is the number BOX and deal-intake test against their
+-- water-analog cap of 15 (box/water11.wor_stats 'wor_total', WOR_CAP), stored
+-- here so anduin can SHOW it per well. wor_mean and wor_median are averages of
+-- the monthly ratio and are not that number: one month of 200 bbl water on
+-- 2 bbl oil moves wor_mean and barely moves the total. INFORMATION ONLY: no
+-- label reads it, nothing is excluded by it (Michael 2026-12-28, anduin
+-- per-stream membership: manual only). No label changes in v3.
+--
 -- KNOWN LIMIT (v1, accepted): a re-filed WOR produces a piecewise-flat series
 -- whose CV can exceed the bands — such wells land indeterminate (or measured
 -- when the step is large). Report thinness, don't over-claim.
@@ -98,11 +108,15 @@ WITH stats AS (
                                     FILTER (WHERE p.ok)     AS wor_median,
         COUNT(*)                    FILTER (WHERE p.gas_ok) AS n_wgr_months,
         AVG(p.wgr)                  FILTER (WHERE p.gas_ok) AS wgr_mean,
-        STDDEV_SAMP(p.wgr)          FILTER (WHERE p.gas_ok) AS wgr_sd
+        STDDEV_SAMP(p.wgr)          FILTER (WHERE p.gas_ok) AS wgr_sd,
+        SUM(p.water)                FILTER (WHERE p.ok)     AS water_sum,
+        SUM(p.oil)                  FILTER (WHERE p.ok)     AS oil_sum
     FROM (
         SELECT
             api10,
             COALESCE(is_water_proprietary, FALSE) AS water_prop,
+            water_per_month_bbl::double precision AS water,
+            oil_per_month_bbl::double precision   AS oil,
             water_per_month_bbl::double precision
                 / NULLIF(oil_per_month_bbl, 0)    AS wor,
             (months_on_production BETWEEN 1 AND 24
@@ -147,7 +161,9 @@ SELECT
         WHEN s.water_prop_share <= 0.1
              AND s.n_wgr_months >= 6
              AND s.wgr_sd / NULLIF(s.wgr_mean, 0) < 0.01 THEN 'gas'
-    END AS water_calc_basis
+    END AS water_calc_basis,
+    -- v3: total water / total oil over the usable WOR months (= box/water11 wor_total)
+    s.water_sum / NULLIF(s.oil_sum, 0) AS wor_total_24
 FROM stats s;
 
 CREATE UNIQUE INDEX uq_water_data_quality_api10
@@ -156,7 +172,7 @@ CREATE UNIQUE INDEX uq_water_data_quality_api10
 -- Comments here AND in sql/31 (part E) so either file restores the catalog
 -- entries after a rebuild (sql/39 precedent).
 COMMENT ON MATERIALIZED VIEW curated.water_data_quality IS
-'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
+'Per-well water-stream provenance: measured vs vendor-calculated water, one row per api10 in curated.production. TX RRC has no monthly well-level water -- vendors backfill a static WOR from an initial filing (water = k*oil; 83.6% of TX public-water horizontals FP>=2019 have WOR CV < 2% over mop 1-24), while operator-share months (production.is_water_proprietary) and NM C-115 water are real. Signals: water_prop_share + wor_cv over mop 1-24 (oil>0 AND water>0 months). Labels, in this order: insufficient (<6 usable months) / measured (prop_share>=0.9) / calculated (prop_share<=0.1 AND wor_cv<0.05: water tied to oil) / calculated (prop_share<=0.1 AND n_wgr_months>=6 AND wgr_cv<0.01: water tied to GAS, v2 2026-12-25) / measured (wor_cv>=0.15) / indeterminate. water_calc_basis says which test called it calculated. wor_total_24 (v3 2026-12-28) = total water / total oil over the same months, the number BOX and deal-intake cap their water analogs on (15); information only here, no label reads it. Convention 2026-08-17: FLAG-ONLY surfacing -- apps badge and filter, nothing excluded by default. Piecewise-flat re-filed WORs can escape to indeterminate/measured (known v1 limit). No state column by design -- join wells_enriched. Nightly refresh after curated.production. sql/41.';
 COMMENT ON COLUMN curated.water_data_quality.api10 IS
 '10-digit API well key; one row per distinct api10 in curated.production. PK / unique index.';
 COMMENT ON COLUMN curated.water_data_quality.n_prod_months IS
@@ -181,3 +197,5 @@ COMMENT ON COLUMN curated.water_data_quality.wgr_cv IS
 'Coefficient of variation of monthly water / gas (stddev/mean) over those months. ~0 = water is a fixed multiple of gas (vendor-calculated); with n_wgr_months >= 6 and water_prop_share <= 0.1, below 0.01 => water_source=calculated.';
 COMMENT ON COLUMN curated.water_data_quality.water_calc_basis IS
 'Which test called the water calculated: oil (flat water / oil) | gas (flat water / gas). NULL unless water_source=calculated.';
+COMMENT ON COLUMN curated.water_data_quality.wor_total_24 IS
+'Total water / total oil over the usable WOR months (months_on_production 1-24 with oil>0 AND water>0), bbl/bbl: SUM(water) / SUM(oil), not the mean of the monthly ratio. Same number as box/water11 wor_total; BOX and deal-intake leave a well above 15 out of their water analogs. Information only in this matview: no label reads it and nothing is excluded by it. NULL when n_wor_months=0.';
