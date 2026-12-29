@@ -592,8 +592,11 @@ measurement (sql/41 v2). BOX and the deal-intake screen already leave such wells
 manual curve could only keep them or lose the well's oil and gas too. **Manual only:** nothing is
 switched by a rule.
 
-- **Since:** permiantypecurve #117 / #118 / #119 (the feature) and the export change that carries
-  this key. No drop has shipped with it; the first one that does needs the note below.
+- **Since:** permiantypecurve #117 / #118 / #119 (the feature) and #120 (the export change that
+  carries this key). No drop has shipped with it.
+- **Steven told:** 2026-12-29, a top-level post in #eng-updates, ahead of the first drop that
+  carries the key. The post covers the key and its example, water-only wells, and the
+  `zone_water_basis` correction below. Treat the key name as fixed from that date.
 - **What — new optional manifest key `zone_stream_wells[<zone>]`** (v1 workbook Block A; v2 gpkg
   `manifest` table). Declared **only on a zone whose wells an engineer switched by hand**. Free
   text, one clause per switched stream:
